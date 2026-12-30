@@ -1,12 +1,12 @@
 """Does Bytely help a real coding agent? Ask Claude Code with and without it.
 
 Usage:
-    python bench/agent.py [TASK ...] [--runs 1] [--model sonnet]
-                          [--max-usd 0.50] [--json OUT]
+    python bench/agent.py [TASK ...] [--set known|unseen] [--runs 1]
+                          [--model sonnet] [--max-usd 0.50] [--json OUT]
 
 Needs the `claude` command, signed in: it uses your own plan or API account,
 and no key is read here. Fetch the repositories first:
-`python bench/fetch.py click requests django`.
+`python bench/fetch.py click requests django mcp-sdk`.
 
 Every task in `agent.toml` runs twice, as separate sessions that differ only
 in their tools:
@@ -48,6 +48,7 @@ if TYPE_CHECKING:
 
 TASKS_FILE = BENCH_DIR / "agent.toml"
 ARMS = ("plain", "bytely")
+SETS = ("known", "unseen")
 FILE_TOOLS = ("Read", "Grep", "Glob")
 TIMEOUT_SECONDS = 600
 SYSTEM_PROMPT = (
@@ -80,14 +81,21 @@ class Outcome:
     error: str | None = None
 
 
-def load_tasks(names: Sequence[str] = ()) -> list[dict[str, Any]]:
+def load_tasks(
+    names: Sequence[str] = (), only_set: str | None = None
+) -> list[dict[str, Any]]:
     """The tasks, optionally only some of them."""
     with TASKS_FILE.open("rb") as handle:
         tasks: list[dict[str, Any]] = tomllib.load(handle)["task"]
     unknown = sorted(set(names) - {task["id"] for task in tasks})
     if unknown:
         sys.exit(f"not in agent.toml: {', '.join(unknown)}")
-    return [task for task in tasks if not names or task["id"] in names]
+    return [
+        task
+        for task in tasks
+        if (not names or task["id"] in names)
+        and only_set in (None, task["set"])
+    ]
 
 
 def parse_answer(text: str) -> list[str]:
@@ -249,6 +257,7 @@ def main() -> int:
     """Run the tasks with and without Bytely, and compare."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("tasks", nargs="*")
+    parser.add_argument("--set", choices=SETS, help="only this set of tasks")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--model", default="sonnet")
     parser.add_argument(
@@ -259,7 +268,7 @@ def main() -> int:
     if shutil.which("claude") is None:
         sys.exit("the `claude` command is not installed")
 
-    tasks = load_tasks(args.tasks)
+    tasks = load_tasks(args.tasks, args.set)
     corpus = load_corpus()
     outcomes: list[Outcome] = []
     with tempfile.TemporaryDirectory(prefix="bytely-agent-") as work:
