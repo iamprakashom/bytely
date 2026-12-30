@@ -3,12 +3,8 @@ Copyright (c) 2026 Om Prakash Kumar and Bytely contributors
 
 Bytely is licensed under the Mozilla Public License 2.0; see LICENSE.
 
-Bytely began as a Python port of Graft v0.20.0, a TypeScript project now
-named Trail-Code (https://github.com/trailhq/Trail-Code), and includes
-portions derived from it. Where comments and tests in this repository say
-"the reference implementation", they mean Graft v0.20.0.
-
-Graft is distributed under the following license:
+Bytely includes portions derived from third-party work, which is distributed
+under the following license:
 
 MIT License
 

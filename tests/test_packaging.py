@@ -23,7 +23,7 @@ def test_console_entry_point_is_published() -> None:
 
 
 def test_the_license_of_ported_code_is_published() -> None:
-    """MIT requires Graft's notice to travel with every copy."""
+    """The MIT License requires its notice to travel with every copy."""
     files = distribution("bytely").files or []
     notice = next(file for file in files if file.name == "NOTICE")
     text = notice.read_text()
