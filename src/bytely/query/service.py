@@ -7,7 +7,6 @@ the same answers and the same error messages.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -21,6 +20,7 @@ from bytely.query.ask import CLI_TOOLS, render_ask
 from bytely.query.callers import Direction, render_callers
 from bytely.query.common import SourceReader, find_file, find_symbols
 from bytely.query.grep import render_grep
+from bytely.query.pattern import PatternError, line_matcher
 from bytely.query.skeleton import render_skeleton
 
 if TYPE_CHECKING:
@@ -198,22 +198,21 @@ def grep_text(
 ) -> str:
     """`grep`: every match, grouped by enclosing symbol."""
     text = require_text(pattern, "pattern")
-    if not fixed:
-        try:
-            re.compile(text)
-        except re.error as error:
-            raise QueryError(f"Invalid pattern {text!r}: {error}") from error
-    return _saved(
-        workspace,
-        render_grep(
+    try:
+        # Compiled once more by `render_grep`; here it rejects an invalid
+        # pattern before the refresh.
+        line_matcher(text, fixed=fixed, ignore_case=ignore_case)
+        body = render_grep(
             workspace.graph(),
             SourceReader(workspace.root),
             text,
             fixed=fixed,
             ignore_case=ignore_case,
             scope=scope,
-        ),
-    )
+        )
+    except PatternError as error:
+        raise QueryError(str(error)) from error
+    return _saved(workspace, body)
 
 
 def ask_text(

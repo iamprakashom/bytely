@@ -17,6 +17,7 @@ def main() -> None:
         "pyproject.toml",
         "README.md",
         "LICENSE",
+        "NOTICE",
         "CHANGELOG.md",
         "PKG-INFO",
         ".gitignore",

@@ -5,6 +5,11 @@ method, and module, with its exact `file:line` span, and the imports and calls
 that connect them. AI coding agents can then find code, trace callers, and scope
 changes from the graph instead of grepping and reading whole files.
 
+Bytely is a Python port of [Graft](https://github.com/trailhq/Trail-Code)
+v0.20.0, a TypeScript project now named Trail-Code. The graph format, the
+queries, and the agent integration started from its design. See
+[Credits](#credits).
+
 > **Status: alpha.** Building and querying the graph work for Python, Rust,
 > and JavaScript: `build`, `check`, `map`, `skeleton`, `callers`, `grep`, and
 > `ask`, every build writes a markdown card per source file, `bytely mcp`
@@ -75,8 +80,8 @@ scopes in the graph.
 
 A language counts as supported only after it passes a verification gate:
 fixtures with explicit expected output, a pinned real repository that builds,
-rebuilds from cache, and checks fresh, and a reviewed comparison against a
-reference implementation. Three languages are in scope:
+rebuilds from cache, and checks fresh, and a reviewed comparison against
+Graft v0.20.0, the reference implementation. Three languages are in scope:
 
 | Language | Extensions | Verified against |
 |---|---|---|
@@ -120,8 +125,8 @@ pip install -e .              # Python, Rust, and JavaScript
 pip install -e ".[dev]"       # plus test tools and every optional grammar
 ```
 
-The core install needs only `click`, `orjson`, `pathspec`, `tree-sitter`, and
-the grammars of the supported languages. Other grammars are extras:
+The core install needs only `click`, `orjson`, `pathspec`, `regex`,
+`tree-sitter`, and the grammars of the supported languages. Other grammars are extras:
 
 | Extra | Adds |
 |---|---|
@@ -271,6 +276,14 @@ refreshes the graph first. The server never indexes a directory by itself:
 where no graph exists it offers no tools until `bytely build` has run, and a
 graph built with `--include`/`--exclude` stays scoped.
 
+Agents choose the arguments, so the tools have limits:
+
+- A regular expression that runs away is stopped after about a second on one
+  line and reported as a tool error; the server keeps answering.
+- Files that are symbolic links to somewhere outside the repository are not
+  indexed or read.
+- A reply is cut at 32,000 characters (about 8,000 tokens), and says so.
+
 ### Example
 
 Given:
@@ -369,6 +382,7 @@ src/bytely/
     skeleton.py           `bytely skeleton`
     callers.py            `bytely callers` (edges in or out, to any depth)
     grep.py               `bytely grep` (grouped by enclosing symbol)
+    pattern.py            Matches agent-written patterns under a time limit
     ask.py                `bytely ask` (lexical ranking + PageRank)
   ingest/fs.py            .gitignore-aware file walker
   util/                   Shared helpers, with no bytely-specific knowledge
@@ -415,6 +429,15 @@ that build and query pinned Click, Express, and ripgrep checkouts.
    states.
 
 
+## Credits
+
+Bytely began as a Python port of Graft v0.20.0, Copyright (c) 2026 Context
+Graph Engine contributors, used under the MIT License. Its license is
+reproduced in [NOTICE](NOTICE), and every accepted difference between the two
+graphs on the parity fixtures is listed in `tests/parity/divergences/`.
+Bytely is a separate project, not affiliated with Graft or Trail-Code.
+
 ## License
 
 Licensed under the [Mozilla Public License 2.0](LICENSE) (`MPL-2.0`).
+Portions derived from Graft are under the MIT License; see [NOTICE](NOTICE).

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import subprocess
 import sys
 from typing import TYPE_CHECKING, Any
@@ -23,7 +24,7 @@ from bytely.mcp.server import (
     handle_message,
     serve,
 )
-from bytely.mcp.tools import TOOLS, Workspace
+from bytely.mcp.tools import MAX_REPLY_CHARS, TOOLS, Workspace
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -314,6 +315,34 @@ def test_serve_reads_lines_and_writes_one_reply_per_request(
     assert replies[3]["id"] == 2
     assert "tools" in replies[3]["result"]
     assert len(replies) == 4
+
+
+def test_a_runaway_pattern_is_an_error_and_the_server_keeps_answering(
+    session: Session,
+) -> None:
+    (session.workspace.root / "pkg" / "long.py").write_text(
+        f"TEXT = '{'a' * 60}!'\n", encoding="utf-8"
+    )
+    stopped = _call(session, "bytely_find_all", pattern="(a|aa)+$")
+    assert stopped["isError"]
+    assert "too slow" in _text(stopped)
+
+    literal = _call(session, "bytely_find_all", pattern="aaa!", fixed=True)
+    assert "1 hits" in _text(literal)
+
+
+def test_a_huge_reply_is_cut_at_a_line_and_says_so(session: Session) -> None:
+    (session.workspace.root / "pkg" / "huge.py").write_text(
+        "".join(f"def function_{n}():\n    pass\n\n\n" for n in range(2000)),
+        encoding="utf-8",
+    )
+    text = _text(_call(session, "bytely_file_api", file="huge.py"))
+    assert MAX_REPLY_CHARS * 0.9 < len(text) < MAX_REPLY_CHARS + 400
+    body, _, note = text.rpartition("[bytely] Reply cut: ")
+    assert "more characters not shown" in note
+    assert re.fullmatch(
+        r"- L\d+-L\d+  function function_\d+.*", body.splitlines()[-1]
+    )
 
 
 def test_mcp_command_speaks_json_rpc_on_stdout(session: Session) -> None:

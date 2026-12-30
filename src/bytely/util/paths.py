@@ -1,5 +1,6 @@
 """Normalize repository paths and test path prefixes."""
 
+import os
 from pathlib import Path, PurePosixPath
 
 
@@ -32,3 +33,19 @@ def dir_prefix_match(prefix: str, path: str) -> bool:
     if not prefix:
         return True
     return path.replace("\\", "/").startswith(normalize_path_prefix(prefix))
+
+
+def links_outside(path: str, root: str) -> bool:
+    """Whether `path` is a symbolic link to somewhere outside `root`.
+
+    Only a link costs more than one `lstat`: its target is then resolved
+    fully, so a chain of links is judged by where it ends.
+    """
+    if not os.path.islink(path):
+        return False
+    target = os.path.normcase(os.path.realpath(path))
+    real_root = os.path.normcase(os.path.realpath(root))
+    try:
+        return os.path.commonpath((target, real_root)) != real_root
+    except ValueError:  # another drive (Windows)
+        return True

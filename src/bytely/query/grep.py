@@ -9,11 +9,11 @@ referenced, so the most connected code comes first.
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING
 
 from bytely.graph.map import reference_counts
 from bytely.query.common import SourceReader, location, span_lines
+from bytely.query.pattern import line_matcher
 
 if TYPE_CHECKING:
     from bytely.graph.types import GraphV1, NodeV1
@@ -32,12 +32,11 @@ def render_grep(
     ignore_case: bool = False,
     scope: str | None = None,
 ) -> str:
-    """Matches grouped by enclosing symbol, most-referenced groups first."""
-    flags = re.IGNORECASE if ignore_case else 0
-    try:
-        regex = re.compile(re.escape(pattern) if fixed else pattern, flags)
-    except re.error as error:
-        raise ValueError(f"Invalid pattern {pattern!r}: {error}") from error
+    """Matches grouped by enclosing symbol, most-referenced groups first.
+
+    Raises `PatternError` for a pattern that is invalid or too slow.
+    """
+    matches_line = line_matcher(pattern, fixed=fixed, ignore_case=ignore_case)
 
     prefix = scope.replace("\\", "/").strip("/") + "/" if scope else ""
     files = sorted(
@@ -59,7 +58,7 @@ def render_grep(
         lines = reader.lines(path)
         spans = definitions.get(path, [])
         for number, line in enumerate(lines, start=1):
-            if not regex.search(line):
+            if not matches_line(line):
                 continue
             enclosing = min(
                 (
