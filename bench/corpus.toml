@@ -61,6 +61,21 @@ grep = "def get_queryset"
 callers = "get_queryset"
 skeleton = "django/db/models/query.py"
 
+# Published in December 2026, so models have not learned it: see agent.toml.
+[mcp-sdk]
+language = "python"
+size = "medium"
+url = "https://github.com/modelcontextprotocol/python-sdk"
+tag = "v2.4.1"
+commit = "8472c8a24364fe3015cae5948de5f58904edd708"
+subdir = "src"
+
+[mcp-sdk.queries]
+ask = "how does a client fall back to an older protocol version"
+grep = "def send_request"
+callers = "dump_payload"
+skeleton = "mcp/client/session.py"
+
 [ripgrep]
 language = "rust"
 size = "medium"

@@ -3,12 +3,18 @@
 #
 # `kind = "one"`: the agent names one definition, and any of `answers` counts.
 # `kind = "all"`: the agent lists definitions, and must match `answers` exactly.
+# `set = "known"` tasks are about popular libraries that a model has mostly
+# learned. `set = "unseen"` ones are about code published too recently for that,
+# and are harder: callers of callers, method names that several classes share,
+# and behaviour described without its name.
+#
 # Answers are "file#qualified.name". The lists were derived with Python's own
 # `ast` module, not with Bytely, so that Bytely does not grade itself.
 
 [[task]]
 id = "requests-redirect-method"
 repository = "requests"
+set = "known"
 kind = "one"
 ask = "When a redirect is followed, which method decides whether the HTTP method changes, for example from POST to GET?"
 answers = ["src/requests/sessions.py#SessionRedirectMixin.rebuild_method"]
@@ -16,6 +22,7 @@ answers = ["src/requests/sessions.py#SessionRedirectMixin.rebuild_method"]
 [[task]]
 id = "requests-urllib3-handoff"
 repository = "requests"
+set = "known"
 kind = "one"
 ask = "Starting from `requests.get(url)`, which method finally hands the request to urllib3's connection pool?"
 answers = ["src/requests/adapters.py#HTTPAdapter.send"]
@@ -23,6 +30,7 @@ answers = ["src/requests/adapters.py#HTTPAdapter.send"]
 [[task]]
 id = "click-value-sources"
 repository = "click"
+set = "known"
 kind = "one"
 ask = "Which method decides, for one parameter, whether its value comes from the command line, an environment variable, the default map, or the default?"
 answers = ["src/click/core.py#Parameter.consume_value"]
@@ -30,6 +38,7 @@ answers = ["src/click/core.py#Parameter.consume_value"]
 [[task]]
 id = "django-rows-to-models"
 repository = "django"
+set = "known"
 kind = "one"
 ask = "When a plain queryset is iterated, which method turns database rows into model instances?"
 answers = ["django/db/models/query.py#ModelIterable.__iter__"]
@@ -37,6 +46,7 @@ answers = ["django/db/models/query.py#ModelIterable.__iter__"]
 [[task]]
 id = "django-middleware-chain"
 repository = "django"
+set = "known"
 kind = "one"
 ask = "Which method builds the chain of middleware from the MIDDLEWARE setting?"
 answers = ["django/core/handlers/base.py#BaseHandler.load_middleware"]
@@ -44,6 +54,7 @@ answers = ["django/core/handlers/base.py#BaseHandler.load_middleware"]
 [[task]]
 id = "click-split-opt-callers"
 repository = "click"
+set = "known"
 kind = "all"
 ask = "Which functions and methods under src/ call `split_opt` directly?"
 answers = [
@@ -58,6 +69,7 @@ answers = [
 [[task]]
 id = "requests-native-string-callers"
 repository = "requests"
+set = "known"
 kind = "all"
 ask = "Which functions and methods under src/ call `to_native_string` directly?"
 answers = [
@@ -73,6 +85,7 @@ answers = [
 [[task]]
 id = "requests-cookie-callers"
 repository = "requests"
+set = "known"
 kind = "all"
 ask = "Which functions and methods under src/ call `extract_cookies_to_jar` directly?"
 answers = [
@@ -85,6 +98,7 @@ answers = [
 [[task]]
 id = "django-random-string-callers"
 repository = "django"
+set = "known"
 kind = "all"
 ask = "Which functions and methods under django/ (not tests/) call `get_random_string` directly?"
 answers = [
@@ -102,6 +116,7 @@ answers = [
 [[task]]
 id = "django-email-backends"
 repository = "django"
+set = "known"
 kind = "all"
 ask = "Which classes under django/ (not tests/) are direct subclasses of `BaseEmailBackend`? Leave out indirect ones."
 answers = [
@@ -109,4 +124,143 @@ answers = [
   "django/core/mail/backends/dummy.py#EmailBackend",
   "django/core/mail/backends/locmem.py#EmailBackend",
   "django/core/mail/backends/smtp.py#EmailBackend",
+]
+
+[[task]]
+id = "sdk-inbound-ttl"
+repository = "mcp-sdk"
+set = "unseen"
+kind = "all"
+ask = "Under mcp/, which functions and methods call `_clamp_inbound_ttl` either directly or through exactly one other function (so its callers, and the callers of those)? Include nested functions."
+answers = [
+  "mcp/client/session.py#ClientSession._request_raw",
+  "mcp/client/session.py#ClientSession.send_discover",
+  "mcp/client/session.py#ClientSession.request",
+  "mcp/client/session.py#ClientSession.send_request",
+  "mcp/client/session.py#ClientSession.discover",
+  "mcp/client/_probe.py#negotiate_auto",
+]
+
+[[task]]
+id = "sdk-waiting-on-person"
+repository = "mcp-sdk"
+set = "unseen"
+kind = "all"
+ask = "Under mcp/, which functions and methods call `waiting_on_a_person` either directly or through exactly one other function (so its callers, and the callers of those)? Include nested functions."
+answers = [
+  "mcp/client/auth/oauth2.py#OAuthClientProvider._apply_select_scopes",
+  "mcp/client/auth/oauth2.py#OAuthClientProvider._perform_authorization_code_grant",
+  "mcp/client/auth/oauth2.py#OAuthClientProvider._auth_flow",
+  "mcp/client/auth/oauth2.py#OAuthClientProvider._perform_authorization",
+  "mcp/client/oauth/_request_authorizer.py#RequestAuthorizer._authorize",
+  "mcp/client/oauth/_request_authorizer.py#RequestAuthorizer.after_rejection",
+  "mcp/client/oauth/_request_authorizer.py#RequestAuthorizer.before_request",
+]
+
+[[task]]
+id = "sdk-accept-headers"
+repository = "mcp-sdk"
+set = "unseen"
+kind = "all"
+ask = "Under mcp/, which functions and methods call `check_accept_headers` either directly or through exactly one other function (so its callers, and the callers of those)? Include nested functions."
+answers = [
+  "mcp/server/_streamable_http_modern.py#handle_modern_request",
+  "mcp/server/streamable_http.py#StreamableHTTPServerTransport._handle_get_request",
+  "mcp/server/streamable_http.py#StreamableHTTPServerTransport._validate_accept_header",
+  "mcp/server/streamable_http.py#StreamableHTTPServerTransport._handle_post_request",
+  "mcp/server/streamable_http.py#StreamableHTTPServerTransport._handle_request",
+  "mcp/server/streamable_http_manager.py#StreamableHTTPSessionManager._handle_request",
+]
+
+[[task]]
+id = "sdk-split-resource-uri"
+repository = "mcp-sdk"
+set = "unseen"
+kind = "all"
+ask = "Under mcp/, which functions and methods call `_split_resource_uri` either directly or through exactly one other function (so its callers, and the callers of those)? Include nested functions."
+answers = [
+  "mcp/extensions/skills/types.py#_validate_resource_uri_in_skill",
+  "mcp/extensions/skills/types.py#parse_directory_uri",
+  "mcp/extensions/skills/types.py#skill_name_from_uri",
+  "mcp/extensions/skills/types.py#validate_directory_result",
+  "mcp/extensions/skills/types.py#Skill._check_conformance",
+  "mcp/extensions/skills/server.py#_require_directory_uri",
+  "mcp/extensions/skills/server.py#_require_skill_md_uri",
+  "mcp/extensions/skills/server.py#Skills._handle_read_directory",
+  "mcp/extensions/skills/client.py#SkillsClient.read_directory",
+]
+
+[[task]]
+id = "sdk-evict-method"
+repository = "mcp-sdk"
+set = "unseen"
+kind = "all"
+ask = "Under mcp/, which functions and methods call `evict_method` either directly or through exactly one other function (so its callers, and the callers of those)? Include nested functions."
+answers = [
+  "mcp/client/caching.py#ClientResponseCache.evict_for_notification",
+  "mcp/client/client.py#Client._cached_fetch",
+  "mcp/client/client.py#Client._evict_for_listen_event",
+  "mcp/client/client.py#_evicting_message_handler.handler",
+  "mcp/client/client.py#Client.list_prompts",
+  "mcp/client/client.py#Client.list_resource_templates",
+  "mcp/client/client.py#Client.list_resources",
+  "mcp/client/client.py#Client.list_tools",
+]
+
+[[task]]
+id = "sdk-transport-terminate"
+repository = "mcp-sdk"
+set = "unseen"
+kind = "all"
+ask = "Under mcp/, which functions and methods directly call the `terminate` method of `StreamableHTTPServerTransport`? Leave out calls to other classes' `terminate`."
+answers = [
+  "mcp/server/streamable_http_manager.py#StreamableHTTPSessionManager._handle_stateless_request",
+  "mcp/server/streamable_http_manager.py#StreamableHTTPSessionManager._discard_session",
+  "mcp/server/streamable_http.py#StreamableHTTPServerTransport.handle_request",
+  "mcp/server/streamable_http.py#StreamableHTTPServerTransport._handle_delete_request",
+]
+
+[[task]]
+id = "sdk-provider-get-client"
+repository = "mcp-sdk"
+set = "unseen"
+kind = "all"
+ask = "Under mcp/, which functions and methods directly call `get_client` on an `OAuthAuthorizationServerProvider`? Leave out calls to other `get_client` functions and methods. For a call inside a nested function, name the nested function."
+answers = [
+  "mcp/server/auth/middleware/client_auth.py#ClientAuthenticator.authenticate_request",
+  "mcp/server/auth/handlers/authorize.py#AuthorizationHandler.handle.error_response",
+  "mcp/server/auth/handlers/authorize.py#AuthorizationHandler.handle",
+]
+
+[[task]]
+id = "sdk-oauth-parse"
+repository = "mcp-sdk"
+set = "unseen"
+kind = "all"
+ask = "Under mcp/, which functions and methods directly call the `parse` function of mcp/client/oauth/_http.py? Leave out calls to `UriTemplate.parse`."
+answers = [
+  "mcp/client/oauth/_registration.py#register",
+  "mcp/client/oauth/_discovery.py#_find_resource_metadata",
+  "mcp/client/oauth/_discovery.py#_parse_server_metadata",
+  "mcp/client/oauth/_token_endpoint.py#request_tokens",
+]
+
+[[task]]
+id = "sdk-delayed-cancellation"
+repository = "mcp-sdk"
+set = "unseen"
+kind = "one"
+ask = "Which function lets an async operation finish even though its caller was cancelled, and only then lets the cancellation through?"
+answers = [
+  "mcp/client/oauth/_concurrency.py#run_to_completion",
+]
+
+[[task]]
+id = "sdk-path-escape"
+repository = "mcp-sdk"
+set = "unseen"
+kind = "one"
+ask = "Which function combines a base folder with untrusted path parts and refuses a result outside the base, even one reached through a symbolic link?"
+answers = [
+  "mcp/shared/path_security.py#safe_join",
 ]

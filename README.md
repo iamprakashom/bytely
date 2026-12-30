@@ -422,7 +422,9 @@ change by them, but do not tune to them.
 `bench/agent.py` asks whether Bytely helps a real agent. It gives Claude Code
 the questions in `bench/agent.toml` with and without Bytely's tools, and
 compares correct answers, tokens, cost, and time. It needs the `claude`
-command, signed in, and spends your usage.
+command, signed in, and spends your usage. Half the questions are about popular
+libraries that a model may answer from memory; `--set unseen` asks only the
+harder ones, about code published in December 2026.
 
 CI (`.circleci/config.yml`) runs lint and type checks, the test suite on Linux
 with Python 3.11–3.14 and on Windows with Python 3.13, and integration tests

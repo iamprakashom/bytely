@@ -114,7 +114,8 @@ def test_a_failed_session_is_wrong_and_says_why(
 
 def test_the_tasks_are_well_formed(agent: ModuleType) -> None:
     tasks = agent.load_tasks()
-    assert len({task["id"] for task in tasks}) == len(tasks) == 10
+    assert len({task["id"] for task in tasks}) == len(tasks) == 20
+    assert [len(agent.load_tasks((), name)) for name in agent.SETS] == [10, 10]
     assert {task["kind"] for task in tasks} == {"one", "all"}
     assert {t["repository"] for t in tasks} <= set(agent.load_corpus())
     assert all("#" in answer for t in tasks for answer in t["answers"])
