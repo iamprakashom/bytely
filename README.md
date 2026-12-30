@@ -413,6 +413,12 @@ each, and a reviewed manifest listing every accepted difference with a reason
 code; `tests/test_reference_parity.py` fails on any new difference, and on any
 listed one that no longer occurs. The tests only read the committed baselines.
 
+`bench/search.py` scores `bytely ask` on 60 questions with known answers about
+Click, Requests, and Django (`bench/search.toml`). Fetch the repositories with
+`python bench/fetch.py click requests django`, and compare the scores before
+and after any change to ranking. A third of the questions are held out: judge a
+change by them, but do not tune to them.
+
 CI (`.circleci/config.yml`) runs lint and type checks, the test suite on Linux
 with Python 3.11–3.14 and on Windows with Python 3.13, and integration tests
 that build and query pinned Click, Express, and ripgrep checkouts.
