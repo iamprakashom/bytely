@@ -101,7 +101,7 @@ jobs:
           name: Mypy
           command: |
             uv run --no-sync mypy src
-            uv run --no-sync mypy bench/run.py bench/fetch.py bench/hotspots.py bench/compare.py bench/search.py .circleci/pr_report.py .circleci/check_package_contents.py .circleci/package_smoke.py
+            uv run --no-sync mypy bench/run.py bench/fetch.py bench/hotspots.py bench/compare.py bench/search.py bench/agent.py .circleci/pr_report.py .circleci/check_package_contents.py .circleci/package_smoke.py
 
   test:
     parameters:

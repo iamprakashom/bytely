@@ -1,0 +1,112 @@
+# Tasks for `bench/agent.py`: questions a coding agent must answer by exploring
+# a repository pinned in corpus.toml.
+#
+# `kind = "one"`: the agent names one definition, and any of `answers` counts.
+# `kind = "all"`: the agent lists definitions, and must match `answers` exactly.
+# Answers are "file#qualified.name". The lists were derived with Python's own
+# `ast` module, not with Bytely, so that Bytely does not grade itself.
+
+[[task]]
+id = "requests-redirect-method"
+repository = "requests"
+kind = "one"
+ask = "When a redirect is followed, which method decides whether the HTTP method changes, for example from POST to GET?"
+answers = ["src/requests/sessions.py#SessionRedirectMixin.rebuild_method"]
+
+[[task]]
+id = "requests-urllib3-handoff"
+repository = "requests"
+kind = "one"
+ask = "Starting from `requests.get(url)`, which method finally hands the request to urllib3's connection pool?"
+answers = ["src/requests/adapters.py#HTTPAdapter.send"]
+
+[[task]]
+id = "click-value-sources"
+repository = "click"
+kind = "one"
+ask = "Which method decides, for one parameter, whether its value comes from the command line, an environment variable, the default map, or the default?"
+answers = ["src/click/core.py#Parameter.consume_value"]
+
+[[task]]
+id = "django-rows-to-models"
+repository = "django"
+kind = "one"
+ask = "When a plain queryset is iterated, which method turns database rows into model instances?"
+answers = ["django/db/models/query.py#ModelIterable.__iter__"]
+
+[[task]]
+id = "django-middleware-chain"
+repository = "django"
+kind = "one"
+ask = "Which method builds the chain of middleware from the MIDDLEWARE setting?"
+answers = ["django/core/handlers/base.py#BaseHandler.load_middleware"]
+
+[[task]]
+id = "click-split-opt-callers"
+repository = "click"
+kind = "all"
+ask = "Which functions and methods under src/ call `split_opt` directly?"
+answers = [
+  "src/click/core.py#MultiCommand.resolve_command",
+  "src/click/core.py#Option._parse_decls",
+  "src/click/core.py#Option.get_help_record",
+  "src/click/formatting.py#join_options",
+  "src/click/parser.py#normalize_opt",
+  "src/click/parser.py#Option.__init__",
+]
+
+[[task]]
+id = "requests-native-string-callers"
+repository = "requests"
+kind = "all"
+ask = "Which functions and methods under src/ call `to_native_string` directly?"
+answers = [
+  "src/requests/auth.py#_basic_auth_str",
+  "src/requests/cookies.py#MockRequest.get_full_url",
+  "src/requests/models.py#PreparedRequest.prepare_method",
+  "src/requests/models.py#PreparedRequest.prepare_url",
+  "src/requests/models.py#PreparedRequest.prepare_headers",
+  "src/requests/sessions.py#SessionRedirectMixin.get_redirect_target",
+  "src/requests/sessions.py#SessionRedirectMixin.resolve_redirects",
+]
+
+[[task]]
+id = "requests-cookie-callers"
+repository = "requests"
+kind = "all"
+ask = "Which functions and methods under src/ call `extract_cookies_to_jar` directly?"
+answers = [
+  "src/requests/adapters.py#HTTPAdapter.build_response",
+  "src/requests/auth.py#HTTPDigestAuth.handle_401",
+  "src/requests/sessions.py#SessionRedirectMixin.resolve_redirects",
+  "src/requests/sessions.py#Session.send",
+]
+
+[[task]]
+id = "django-random-string-callers"
+repository = "django"
+kind = "all"
+ask = "Which functions and methods under django/ (not tests/) call `get_random_string` directly?"
+answers = [
+  "django/contrib/auth/hashers.py#verify_password",
+  "django/contrib/auth/hashers.py#make_password",
+  "django/contrib/auth/hashers.py#BasePasswordHasher.salt",
+  "django/contrib/sessions/backends/base.py#SessionBase._get_new_session_key",
+  "django/contrib/sessions/backends/base.py#SessionBase._aget_new_session_key",
+  "django/core/files/storage/base.py#Storage.get_alternative_name",
+  "django/core/management/utils.py#get_random_secret_key",
+  "django/db/backends/oracle/creation.py#DatabaseCreation._test_database_passwd",
+  "django/middleware/csrf.py#_get_new_csrf_string",
+]
+
+[[task]]
+id = "django-email-backends"
+repository = "django"
+kind = "all"
+ask = "Which classes under django/ (not tests/) are direct subclasses of `BaseEmailBackend`? Leave out indirect ones."
+answers = [
+  "django/core/mail/backends/console.py#EmailBackend",
+  "django/core/mail/backends/dummy.py#EmailBackend",
+  "django/core/mail/backends/locmem.py#EmailBackend",
+  "django/core/mail/backends/smtp.py#EmailBackend",
+]
