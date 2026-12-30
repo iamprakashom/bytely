@@ -120,8 +120,8 @@ pip install -e .              # Python, Rust, and JavaScript
 pip install -e ".[dev]"       # plus test tools and every optional grammar
 ```
 
-The core install needs only `click`, `orjson`, `pathspec`, `regex`,
-`tree-sitter`, and the grammars of the supported languages. Other grammars are extras:
+The core install needs `click`, `orjson`, `pathspec`, `regex`, the official
+MCP SDK (`mcp`), `tree-sitter`, and the grammars of the supported languages. Other grammars are extras:
 
 | Extra | Adds |
 |---|---|
@@ -252,7 +252,9 @@ and the last file edited. An existing status line is never replaced.
 ### Use from an AI agent (MCP)
 
 `bytely mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
-server over stdio (`bytely init` registers it for you). To register it by
+server over stdio (`bytely init` registers it for you), built on the official
+Python SDK. It serves clients that use the 2026-07-28 protocol as well as older
+ones that open with an `initialize` handshake. To register it by
 hand with any MCP client, for example in a project's `.mcp.json`:
 
 ```json
@@ -368,7 +370,7 @@ src/bytely/
     state.py              Stats, sessions, and the sync lock (bytely/.cache/)
     statusline.py         `bytely statusline`
   mcp/
-    server.py             MCP over stdio: JSON-RPC 2.0, one message per line
+    server.py             Connects the tools to the official MCP SDK, over stdio
     tools.py              The six tools and their input schemas
     client.py             A minimal MCP client, for tests and benchmarks
   query/
