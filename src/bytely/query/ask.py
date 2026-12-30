@@ -3,7 +3,8 @@
 No LLM and no embeddings. A question is split into terms (camelCase and
 snake_case are split, words lightly stemmed, stop words dropped), and each
 definition is scored on where the terms occur — its name counts most, then
-its qualified name and path, its signature, then its body — weighted by how
+its qualified name and path, the first sentence of its docstring (Python),
+its signature, then its body — weighted by how
 rare each term is (IDF) with saturating term frequency (BM25-style). Body
 matches count for less in long bodies, so a large class whose text holds
 every word of the question does not outrank the short function about it. A
@@ -61,6 +62,9 @@ SIGNATURE_WEIGHT = 1.5
 # Body matches are discounted by the body's length (below), so they can
 # weigh more than a flat count would let them without big bodies winning.
 BODY_WEIGHT = 2.2
+# The first sentence of a docstring says what a definition is for in the
+# words people search with, which its name and code often lack.
+DOC_WEIGHT = 2.0
 SATURATION = 1.2
 # How much a body's length counts against its matches (BM25's b): a term
 # found once in a short function says more than once in a class hundreds of
@@ -100,6 +104,9 @@ ITERATIONS = 20
 PAGERANK_SEEDS = 200
 NEIGHBOURHOOD_HOPS = 2
 FILE_PENALTY = 0.5
+# A class's text holds every word of its methods, so it would otherwise
+# outrank the one method that answers the question.
+CLASS_PENALTY = 0.7
 # A variable bound to an import (`var f = require('./utils').f`) points at a
 # definition elsewhere; it shares the definition's name, so it would
 # otherwise outrank the code it imports.
@@ -177,6 +184,7 @@ STOP_WORDS = frozenset(
         "you",
     }
 )
+_DOCSTRING = re.compile(r"""(?:\"{3}|\'{3})\s*(.+?)(?:\.\s|\"{3}|\'{3}|$)""")
 _CAMEL = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+")
 _STRUCTURAL: list[tuple[re.Pattern[str], Direction]] = [
     (re.compile(r"\b(?:who|what)\s+calls\s+`?([\w.#/~-]+)", re.I), "in"),
@@ -265,7 +273,8 @@ def rank(
         signature = _count_terms(node.signature or "", query)
         text = f"{node.summary or ''} {node.body or ''}"
         body = _count_terms(text, query)
-        fields.append((name, qualified, signature, body))
+        purpose = _count_terms(_purpose(node), query)
+        fields.append((name, qualified, signature, body, purpose))
         lengths[node.id] = len(text)
         document_frequency.update(
             term
@@ -296,6 +305,7 @@ def rank(
         qualified: Mapping[str, float],
         signature: Mapping[str, float],
         body: Mapping[str, float],
+        purpose: Mapping[str, float],
     ) -> float:
         score = 0.0
         matched = 0
@@ -308,6 +318,7 @@ def rank(
                 + QUALIFIED_WEIGHT * _saturate(qualified[term])
                 + SIGNATURE_WEIGHT * _saturate(signature[term])
                 + BODY_WEIGHT * _saturate(body[term], length)
+                + DOC_WEIGHT * _saturate(purpose[term])
             )
             if weighted:
                 matched += 1
@@ -321,6 +332,8 @@ def rank(
         score *= (matched / len(query)) ** 0.5
         if node.kind == "file":
             score *= FILE_PENALTY
+        elif node.kind == "class":
+            score *= CLASS_PENALTY
         elif node.kind == "variable" and _IMPORT_ALIAS.search(
             node.signature or ""
         ):
@@ -337,15 +350,15 @@ def rank(
     ]
     first_pass.sort(key=lambda item: (-item[0], item[1].id))
     lexical: dict[str, float] = {}
-    for _, node, (name, qualified, signature, body) in first_pass[
-        :RESCORE_LIMIT
-    ]:
+    for _, node, counts in first_pass[:RESCORE_LIMIT]:
+        name, qualified, signature, body, purpose = counts
         score = score_of(
             node,
             name,
             _tiered(f"{node.path} {qualified_name(node)}", qualified, query),
             _tiered(node.signature or "", signature, query),
             _tiered(f"{node.summary or ''} {node.body or ''}", body, query),
+            _tiered(_purpose(node), purpose, query),
         )
         if score:
             lexical[node.id] = score
@@ -370,6 +383,26 @@ def rank(
         for node_id, score in lexical.items()
     ]
     return sorted(hits, key=lambda hit: (-hit.score, hit.node.id))
+
+
+@functools.lru_cache(maxsize=65536)
+def _first_sentence(body: str) -> str:
+    match = _DOCSTRING.search(body)
+    return match.group(1) if match else ""
+
+
+def _purpose(node: NodeV1) -> str:
+    """The first sentence of a Python definition's docstring, or ""."""
+    if (
+        node.kind == "file"
+        or not node.body
+        or not node.path.endswith((".py", ".pyi"))
+    ):
+        return ""
+    signature = len(node.signature or "")
+    # Only a string right after the header is the docstring.
+    head = node.body[signature : signature + 400].lstrip(" :")
+    return _first_sentence(head) if head.startswith(('"""', "'''")) else ""
 
 
 def _count_terms(text: str, query: list[str]) -> dict[str, int]:

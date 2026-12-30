@@ -244,6 +244,45 @@ def test_ask_ranks_a_short_match_above_a_long_body_with_the_same_words(
     assert top.node.name == "strip_marker"
 
 
+def test_ask_reads_the_first_sentence_of_a_docstring(tmp_path: Path) -> None:
+    def lines(count: int) -> str:
+        return "".join(f"    step_{n}(value)\n" for n in range(count))
+
+    (tmp_path / "text.py").write_text(
+        "def slugify(value):\n"
+        '    """Make a friendly address from a title."""\n'
+        f"{lines(30)}\n\n"
+        # Shorter, so its body alone would win; but the words come later.
+        "def other(value):\n"
+        '    """Do something else. Not a friendly address or a title."""\n'
+        f"{lines(10)}",
+        encoding="utf-8",
+    )
+    graph = refresh_graph(str(tmp_path)).graph
+    assert rank(graph, "friendly address title")[0].node.name == "slugify"
+
+
+def test_ask_counts_a_class_for_less_than_its_methods(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "wallet.py").write_text(
+        "class WalletStore:\n"
+        "    def refund(self, payment):\n"
+        "        payment.reverse()\n",
+        encoding="utf-8",
+    )
+    graph = refresh_graph(str(tmp_path)).graph
+
+    def scores() -> dict[str, float]:
+        hits = rank(graph, "reverse a wallet payment")
+        return {hit.node.name: hit.score for hit in hits}
+
+    lowered = scores()
+    assert lowered["refund"] > lowered["WalletStore"] > 0
+    monkeypatch.setattr(ask, "CLASS_PENALTY", 1.0)
+    assert scores()["WalletStore"] > lowered["WalletStore"]
+
+
 def test_ask_ranks_a_require_alias_below_real_code(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

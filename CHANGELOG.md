@@ -15,6 +15,7 @@ The first public release, planned as the 0.1.0a1 alpha on PyPI.
 - Serves MCP through the official Python SDK, which adds the 2026-07-28
   protocol. The server answers other requests while a tool runs, and marks
   every tool read-only.
+- Ranks a docstring's first sentence higher, and classes lower, in `ask`.
 - Cuts MCP replies longer than 32,000 characters.
 - Alpha status means platform and language coverage remain deliberately scoped;
   see the README for the current support matrix.
