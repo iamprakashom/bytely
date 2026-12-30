@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from bytely.util.paths import links_outside
+
 if TYPE_CHECKING:
     from bytely.graph.types import GraphV1, NodeV1
 
@@ -101,7 +103,12 @@ def find_file(graph: GraphV1, root: Path, file: str) -> NodeV1 | None:
 
 @dataclass
 class SourceReader:
-    """Reads source lines relative to a root, caching each file."""
+    """Reads source lines relative to a root, caching each file.
+
+    A symbolic link that leads out of the root counts as unreadable. The
+    walker already skips those, so this only matters if a file becomes such
+    a link after the graph was refreshed.
+    """
 
     root: Path
     unreadable: set[str] = field(default_factory=set)
@@ -110,8 +117,11 @@ class SourceReader:
     def lines(self, path: str) -> list[str]:
         """All lines of a file, without line endings (empty if unreadable)."""
         if path not in self._cache:
+            source = self.root / path
             try:
-                data = (self.root / path).read_bytes().decode("utf-8")
+                if links_outside(str(source), str(self.root)):
+                    raise PermissionError(path)
+                data = source.read_bytes().decode("utf-8")
             except (OSError, UnicodeDecodeError):
                 data = ""
                 self.unreadable.add(path)

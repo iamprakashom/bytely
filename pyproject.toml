@@ -8,10 +8,10 @@ dynamic = ["version"]
 description = "Build a repo's context graph as a folder of linked markdown files: a local, regenerable cache that every query keeps in sync with your code."
 readme = "README.md"
 license = "MPL-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
 authors = [
-    { name = "Bytely" },
+    { name = "Om Prakash Kumar" },
 ]
 keywords = ["ai", "agents", "knowledge-graph", "context", "codebase", "llm", "bytely"]
 classifiers = [
@@ -41,6 +41,8 @@ dependencies = [
     # Graph storage and file selection
     "orjson>=3.9",
     "pathspec>=0.12",
+    # Search patterns come from agents; unlike `re`, `regex` can time out.
+    "regex>=2024.11.6",
 ]
 
 [project.optional-dependencies]
@@ -73,6 +75,7 @@ dev = [
     # The lint config and formatting style need ruff 0.16 (TC, 2025 style).
     "ruff>=0.16",
     "twine>=5.0",
+    "types-regex",
 ]
 # Benchmark harness (`bench/run.py`): peak-memory sampling.
 bench = ["psutil>=5.9"]
@@ -95,6 +98,7 @@ include = [
     "/pyproject.toml",
     "/README.md",
     "/LICENSE",
+    "/NOTICE",
     "/CHANGELOG.md",
 ]
 

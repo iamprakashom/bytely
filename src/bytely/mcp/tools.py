@@ -30,6 +30,10 @@ from bytely.query.service import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+# The longest reply, about 8,000 tokens. Everything a tool returns stays in
+# the agent's context for the rest of its session.
+MAX_REPLY_CHARS = 32_000
+
 # Re-exported: the server and its tests build a Workspace from here.
 __all__ = ["TOOLS", "TOOLS_BY_NAME", "Tool", "ToolError", "Workspace"]
 
@@ -76,7 +80,20 @@ class Tool:
                 f"(graph refreshed: {changed} "
                 f"file{'' if changed == 1 else 's'} re-parsed)\n" + text
             )
+        return _capped(text)
+
+
+def _capped(text: str) -> str:
+    """`text`, cut at a line break if it is over `MAX_REPLY_CHARS`."""
+    if len(text) <= MAX_REPLY_CHARS:
         return text
+    cut = text.rfind("\n", 0, MAX_REPLY_CHARS)
+    shown = text[: cut if cut > 0 else MAX_REPLY_CHARS]
+    return (
+        f"{shown}\n[bytely] Reply cut: {len(text) - len(shown):,} more "
+        "characters not shown. Ask for less, e.g. a path in `in`, a smaller "
+        "`limit` or `depth`, or a more specific pattern or symbol.\n"
+    )
 
 
 def _text(arguments: dict[str, Any], name: str) -> str | None:
