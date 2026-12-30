@@ -117,13 +117,12 @@ def test_callers_in_out_and_depth(project: tuple[Path, GraphV1]) -> None:
     discount = find_symbols(graph, "apply_discount")
 
     one = render_callers(graph, discount, direction="in", depth=1)
-    assert "calls ← total · method · shop/cart.py:L5-L6" in one
+    assert "calls ← Cart.total · method · shop/cart.py:L5-L6" in one
     assert "checkout" not in one
 
     two = render_callers(graph, discount, direction="in", depth=2)
-    assert (
-        "    calls ← checkout · method · shop/cart.py:L8-L9  (via total)" in two
-    )
+    checkout = "    calls ← Cart.checkout · method · shop/cart.py:L8-L9"
+    assert f"{checkout}  (via Cart.total)" in two
     assert "test_cart_total_applies_discount" in two
 
     closure = render_callers(graph, discount, direction="in", depth=None)
@@ -165,6 +164,41 @@ def test_grep_groups_hits_by_enclosing_symbol(
     )
     with pytest.raises(ValueError, match="Invalid pattern"):
         render_grep(graph, reader, "(")
+
+
+def test_answers_name_the_class_a_method_belongs_to(tmp_path: Path) -> None:
+    (tmp_path / "jobs.py").write_text(
+        "def log(message):\n"
+        "    pass\n"
+        "\n"
+        "\n"
+        "class Queue:\n"
+        "    class Worker:\n"
+        "        def run(self):\n"
+        "            log('worker')\n"
+        "\n"
+        "    @property\n"
+        "    def size(self):\n"
+        "        return log('get')\n"
+        "\n"
+        "    @size.setter\n"
+        "    def size(self, value):\n"
+        "        log('set')\n",
+        encoding="utf-8",
+    )
+    graph = refresh_graph(str(tmp_path)).graph
+    callers = render_callers(graph, find_symbols(graph, "log"))
+    matches = render_grep(graph, SourceReader(tmp_path), "log\\('")
+    for answer in (callers, matches):
+        assert "Queue.Worker.run · method · jobs.py:L7-L8" in answer
+        # Same-named siblings are told apart by their spans, not by `~2`.
+        assert answer.count("Queue.size · method · jobs.py:L") == 2
+        assert "~" not in answer
+
+    # What an answer shows can be asked about as it is.
+    found = find_symbols(graph, "Queue.size")
+    assert [node.name for node in found] == ["size", "size"]
+    assert find_symbols(graph, "Queue.Worker.run")
 
 
 def test_terms_split_identifiers_and_drop_stop_words() -> None:
@@ -330,7 +364,7 @@ def test_ask_routes_structural_questions_and_shows_source(
 
     structural = render_ask(graph, reader, "who calls apply_discount?")
     assert "(structural: callers of apply_discount)" in structural
-    assert "calls ← total · method" in structural
+    assert "calls ← Cart.total · method" in structural
 
     text = render_ask(graph, reader, "apply discount", limit=1, source=True)
     assert "1. apply_discount · function · shop/pricing.py:L1-L4" in text

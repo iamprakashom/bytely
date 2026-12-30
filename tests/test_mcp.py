@@ -182,7 +182,7 @@ async def test_each_tool_answers_from_the_graph(workspace: Workspace) -> None:
     assert "bytely skeleton" not in text
 
     traced = await _call(workspace, "bytely_trace_calls", symbol="write_file")
-    assert "calls ← save · method" in _text(traced)
+    assert "calls ← Store.save · method" in _text(traced)
     out = await _call(
         workspace, "bytely_trace_calls", symbol="Store.save", direction="out"
     )

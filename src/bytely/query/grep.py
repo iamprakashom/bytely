@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from bytely.graph.map import reference_counts
-from bytely.query.common import SourceReader, location, span_lines
+from bytely.query.common import SourceReader, describe, span_lines
 from bytely.query.pattern import line_matcher
 
 if TYPE_CHECKING:
@@ -94,7 +94,7 @@ def render_grep(
         label = (
             f"{node.path} (module level)"
             if node.kind == "file"
-            else f"{node.name} · {node.kind} · {location(node)}"
+            else describe(node)
         )
         out.append("")
         out.append(f"{label} · {counts[node.id]} in-edges")
