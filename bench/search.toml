@@ -1,0 +1,371 @@
+# Questions that measure `bytely ask` (the MCP tool `bytely_find_code`),
+# scored by `bench/search.py`.
+#
+# Each asks, in a developer's words, for code in a repository pinned in
+# corpus.toml. `answers` are the definitions that settle it, as
+# "file#qualified.name"; finding any one of them counts. They were chosen, and
+# checked to exist, before the questions were scored. Do not change one to fit
+# a result; fix it only if the answer is wrong, and say so in the commit.
+#
+# `split = "tune"` questions may guide ranking changes. `split = "held-out"`
+# ones may not: look at their total only, to check that a change generalizes.
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "how is terminal color text printed"
+answers = ["src/click/termui.py#secho", "src/click/termui.py#style"]
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "convert parameter value to a file object"
+answers = ["src/click/types.py#File.convert"]
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "prompt the user for input"
+answers = ["src/click/termui.py#prompt"]
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "how are command line options parsed"
+answers = ["src/click/parser.py#OptionParser.parse_args", "src/click/core.py#Command.parse_args"]
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "ask user to confirm yes or no"
+answers = ["src/click/termui.py#confirm"]
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "generate shell completion script"
+answers = ["src/click/shell_completion.py#ShellComplete.source"]
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "run a command in tests and capture output"
+answers = ["src/click/testing.py#CliRunner.invoke"]
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "print page of long output through a pager"
+answers = ["src/click/termui.py#echo_via_pager", "src/click/_termui_impl.py#pager"]
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "wrap help text to the terminal width"
+answers = ["src/click/formatting.py#wrap_text"]
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "open a file in the user's editor"
+answers = ["src/click/termui.py#edit", "src/click/_termui_impl.py#Editor.edit"]
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "suggest similar option names after a typo"
+answers = ["src/click/exceptions.py#NoSuchOption.format_message", "src/click/parser.py#OptionParser._process_opts"]
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "read an option value from an environment variable"
+answers = ["src/click/core.py#Parameter.resolve_envvar_value", "src/click/core.py#Option.resolve_envvar_value"]
+
+[[question]]
+repository = "click"
+split = "tune"
+ask = "where is the application config directory chosen"
+answers = ["src/click/utils.py#get_app_dir"]
+
+[[question]]
+repository = "click"
+split = "held-out"
+ask = "clear the screen"
+answers = ["src/click/termui.py#clear"]
+
+[[question]]
+repository = "click"
+split = "held-out"
+ask = "limit a number to a minimum and maximum"
+answers = ["src/click/types.py#_NumberRangeBase.convert"]
+
+[[question]]
+repository = "click"
+split = "held-out"
+ask = "remove ansi escape codes from a string"
+answers = ["src/click/_compat.py#strip_ansi"]
+
+[[question]]
+repository = "click"
+split = "held-out"
+ask = "wait for a single key press"
+answers = ["src/click/termui.py#getchar", "src/click/termui.py#pause"]
+
+[[question]]
+repository = "click"
+split = "held-out"
+ask = "exit when the version flag is passed"
+answers = ["src/click/decorators.py#version_option"]
+
+[[question]]
+repository = "click"
+split = "held-out"
+ask = "find a subcommand by its name"
+answers = ["src/click/core.py#MultiCommand.resolve_command", "src/click/core.py#Group.get_command"]
+
+[[question]]
+repository = "click"
+split = "held-out"
+ask = "create a temporary directory for a test"
+answers = ["src/click/testing.py#CliRunner.isolated_filesystem"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "follow http redirects"
+answers = ["src/requests/sessions.py#SessionRedirectMixin.resolve_redirects"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "merge session settings with request settings"
+answers = ["src/requests/sessions.py#merge_setting", "src/requests/sessions.py#Session.merge_environment_settings"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "add basic authentication header"
+answers = ["src/requests/auth.py#HTTPBasicAuth.__call__", "src/requests/auth.py#_basic_auth_str"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "detect the encoding of a response from headers"
+answers = ["src/requests/utils.py#get_encoding_from_headers"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "raise an error for bad status codes"
+answers = ["src/requests/models.py#Response.raise_for_status"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "strip auth when redirected to another host"
+answers = ["src/requests/sessions.py#SessionRedirectMixin.should_strip_auth", "src/requests/sessions.py#SessionRedirectMixin.rebuild_auth"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "encode multipart file uploads"
+answers = ["src/requests/models.py#RequestEncodingMixin._encode_files"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "verify ssl certificates"
+answers = ["src/requests/adapters.py#HTTPAdapter.cert_verify"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "read the response body in chunks"
+answers = ["src/requests/models.py#Response.iter_content"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "answer a digest auth challenge"
+answers = ["src/requests/auth.py#HTTPDigestAuth.handle_401", "src/requests/auth.py#HTTPDigestAuth.build_digest_header"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "should this url bypass the proxy"
+answers = ["src/requests/utils.py#should_bypass_proxies"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "look up a password in the netrc file"
+answers = ["src/requests/utils.py#get_netrc_auth"]
+
+[[question]]
+repository = "requests"
+split = "tune"
+ask = "turn a dictionary into cookies"
+answers = ["src/requests/cookies.py#cookiejar_from_dict"]
+
+[[question]]
+repository = "requests"
+split = "held-out"
+ask = "parse the json body of a response"
+answers = ["src/requests/models.py#Response.json"]
+
+[[question]]
+repository = "requests"
+split = "held-out"
+ask = "build the full url with query parameters"
+answers = ["src/requests/models.py#PreparedRequest.prepare_url"]
+
+[[question]]
+repository = "requests"
+split = "held-out"
+ask = "pick the adapter for a url"
+answers = ["src/requests/sessions.py#Session.get_adapter"]
+
+[[question]]
+repository = "requests"
+split = "held-out"
+ask = "retry failed connections"
+answers = ["src/requests/adapters.py#HTTPAdapter.__init__", "src/requests/adapters.py#HTTPAdapter.send"]
+
+[[question]]
+repository = "requests"
+split = "held-out"
+ask = "set the content length of a request"
+answers = ["src/requests/models.py#PreparedRequest.prepare_content_length"]
+
+[[question]]
+repository = "requests"
+split = "held-out"
+ask = "case insensitive headers"
+answers = ["src/requests/structures.py#CaseInsensitiveDict"]
+
+[[question]]
+repository = "requests"
+split = "held-out"
+ask = "work out the size of a request body"
+answers = ["src/requests/utils.py#super_len"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "check a csrf token"
+answers = ["django/middleware/csrf.py#CsrfViewMiddleware._check_token", "django/middleware/csrf.py#_does_token_match"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "hash a password"
+answers = ["django/contrib/auth/hashers.py#make_password"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "run pending database migrations"
+answers = ["django/db/migrations/executor.py#MigrationExecutor.migrate", "django/core/management/commands/migrate.py#Command.handle"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "resolve a url path to a view"
+answers = ["django/urls/resolvers.py#URLResolver.resolve"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "send an email message"
+answers = ["django/core/mail/__init__.py#send_mail", "django/core/mail/message.py#EmailMessage.send"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "compile queryset to SQL"
+answers = ["django/db/models/sql/compiler.py#SQLCompiler.as_sql"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "render a template to a response"
+answers = ["django/shortcuts.py#render"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "start a database transaction"
+answers = ["django/db/transaction.py#Atomic.__enter__", "django/db/transaction.py#atomic"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "log a user in"
+answers = ["django/contrib/auth/__init__.py#login"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "fetch related objects in one query to avoid n+1"
+answers = ["django/db/models/query.py#prefetch_related_objects", "django/db/models/query.py#QuerySet.prefetch_related", "django/db/models/query.py#QuerySet.select_related"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "split a list of results into pages"
+answers = ["django/core/paginator.py#Paginator.page", "django/core/paginator.py#Paginator"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "insert many rows at once"
+answers = ["django/db/models/query.py#QuerySet.bulk_create"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "escape html in a string"
+answers = ["django/utils/html.py#escape"]
+
+[[question]]
+repository = "django"
+split = "tune"
+ask = "detect model changes and generate migrations"
+answers = ["django/db/migrations/autodetector.py#MigrationAutodetector._detect_changes", "django/db/migrations/autodetector.py#MigrationAutodetector.changes"]
+
+[[question]]
+repository = "django"
+split = "held-out"
+ask = "return a 404 when an object does not exist"
+answers = ["django/shortcuts.py#get_object_or_404"]
+
+[[question]]
+repository = "django"
+split = "held-out"
+ask = "reload the server when code changes"
+answers = ["django/utils/autoreload.py#run_with_reloader", "django/utils/autoreload.py#BaseReloader.run"]
+
+[[question]]
+repository = "django"
+split = "held-out"
+ask = "sign a value so it cannot be tampered with"
+answers = ["django/core/signing.py#Signer.sign"]
+
+[[question]]
+repository = "django"
+split = "held-out"
+ask = "make a url friendly slug from a title"
+answers = ["django/utils/text.py#slugify"]
+
+[[question]]
+repository = "django"
+split = "held-out"
+ask = "get a row or create it if missing"
+answers = ["django/db/models/query.py#QuerySet.get_or_create"]
+
+[[question]]
+repository = "django"
+split = "held-out"
+ask = "protect pages from being shown in a frame"
+answers = ["django/middleware/clickjacking.py#XFrameOptionsMiddleware.process_response", "django/middleware/clickjacking.py#XFrameOptionsMiddleware"]
