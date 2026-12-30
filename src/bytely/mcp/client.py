@@ -1,7 +1,7 @@
 """A minimal MCP client for a server on stdio, for tests and benchmarks.
 
-It speaks the same framing as `bytely.mcp.server` (one JSON-RPC message per
-line), so it can drive `bytely mcp` or any other stdio MCP server.
+It is synchronous and speaks the oldest protocol version (one JSON-RPC
+message per line), so it can drive `bytely mcp` or any other stdio MCP server.
 """
 
 from __future__ import annotations

@@ -41,6 +41,8 @@ dependencies = [
     # Graph storage and file selection
     "orjson>=3.9",
     "pathspec>=0.12",
+    # The MCP server (`bytely mcp`)
+    "mcp>=2.4,<3",
     # Search patterns come from agents; unlike `re`, `regex` can time out.
     "regex>=2024.11.6",
 ]
@@ -143,12 +145,20 @@ warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
 
+# A dependency of the MCP SDK whose stubs need Python 3.12 syntax, which mypy
+# rejects when checking for 3.11.
+[[tool.mypy.overrides]]
+module = "rpds.*"
+follow_imports = "skip"
+follow_imports_for_stubs = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # `integration` tests need the benchmark corpus (bench/fetch.py) and run
 # only when asked for: `pytest -m integration`.
 addopts = ["-p", "no:cacheprovider", "-m", "not integration"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
     "parity: golden-file parity tests against TypeScript baseline",
