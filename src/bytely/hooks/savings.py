@@ -76,25 +76,12 @@ def format_dollars(usd: float) -> str:
     return "<$0.01" if usd < 0.01 else f"${usd:.2f}"
 
 
-def turn_nudge(saved: int, rate: float | None) -> str:
-    """The ask to report a turn total, riding along in every output.
-
-    Deliberately free of the `[bytely] tokens saved ≈ N` pattern, so its
-    example is never counted as a second saving.
-    """
-    sum_hint = " — sum each such line across your bytely calls — e.g. "
+def _worth(saved: int, rate: float | None) -> str:
+    """What the saving is worth, when the session's rate is known."""
     if rate is None or saved <= 0:
-        return (
-            " At the end of your reply, tell the user the total bytely tokens "
-            f'saved this turn{sum_hint}"⚡ bytely saved ~N tokens this turn".'
-        )
-    usd = saved * rate / 1_000_000
-    return (
-        f" This call is worth {format_dollars(usd)} at the rate this session "
-        "is actually paying for input tokens. At the end of your reply, tell "
-        "the user the total bytely tokens saved this turn and what they were "
-        f'worth{sum_hint}"⚡ bytely saved ~N tokens (~$X) this turn".'
-    )
+        return ""
+    usd = format_dollars(saved * rate / 1_000_000)
+    return f" Worth {usd} at this session's rate."
 
 
 def savings_line(
@@ -116,7 +103,7 @@ def savings_line(
     return (
         f"{PREFIX} {saved:,} ({percent}%) — this output ≈ {pack:,} tok vs "
         f"reading the {baseline.files} file(s) it covers whole ≈ {base:,} tok "
-        "(estimate)." + turn_nudge(saved, rate)
+        "(estimate)." + _worth(saved, rate)
     )
 
 

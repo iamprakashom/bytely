@@ -72,7 +72,9 @@ def test_savings_line_round_trips_and_skips_tiny_outputs() -> None:
     line = savings_line("x" * 400, Baseline(files=2, chars=40_000))
     assert line.startswith("[bytely] tokens saved ≈ 9,900 (99%)")
     assert "2 file(s)" in line
-    # The nudge's example is never counted as a second saving.
+    # It states the saving; it does not tell the agent to advertise it.
+    assert "tell the user" not in line
+    assert "your reply" not in line
     assert sum_savings(line + "\n" + line) == 19_800
     assert savings_line("x" * 400, Baseline(files=1, chars=100)) == ""
     assert "$" in savings_line("x", Baseline(1, 40_000), rate=3.0)
