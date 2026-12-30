@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections import deque
 from typing import TYPE_CHECKING, Literal
 
-from bytely.query.common import STRUCTURAL_RELATIONS, describe
+from bytely.query.common import STRUCTURAL_RELATIONS, describe, display_name
 
 if TYPE_CHECKING:
     from bytely.graph.types import EdgeV1, GraphV1, NodeV1
@@ -77,7 +77,7 @@ def render_callers(
                 seen.add(other)
                 indent = "  " * level
                 via = (
-                    f"  (via {nodes[current].name})"
+                    f"  (via {display_name(nodes[current])})"
                     if current != seed.id and current in nodes
                     else ""
                 )

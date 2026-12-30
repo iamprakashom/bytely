@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -14,6 +15,7 @@ if TYPE_CHECKING:
 # Relations that describe structure rather than use: a query about who uses
 # a symbol skips them.
 STRUCTURAL_RELATIONS = frozenset({"contains", "imports"})
+_SIBLING = re.compile(r"~\d+(?=\.|$)")
 
 
 def span_lines(span: str) -> tuple[int, int]:
@@ -27,14 +29,26 @@ def location(node: NodeV1) -> str:
     return f"{node.path}:{node.span}"
 
 
-def describe(node: NodeV1) -> str:
-    """`name · kind · path:span`."""
-    return f"{node.name} · {node.kind} · {location(node)}"
-
-
 def qualified_name(node: NodeV1) -> str:
     """The node's ID without its path: `Widget.render`, `helper~2`."""
     return node.id.split("#", 1)[1] if "#" in node.id else node.id
+
+
+def display_name(node: NodeV1) -> str:
+    """The name shown in answers: `Widget.render`, or a file's own name.
+
+    With the bare name, an agent has to search again to learn which class a
+    method belongs to. The `~2` of same-named siblings is left out: the span
+    beside the name already tells them apart.
+    """
+    if node.kind == "file":
+        return node.name
+    return _SIBLING.sub("", qualified_name(node))
+
+
+def describe(node: NodeV1) -> str:
+    """`Class.name · kind · path:span`."""
+    return f"{display_name(node)} · {node.kind} · {location(node)}"
 
 
 def find_symbols(graph: GraphV1, symbol: str) -> list[NodeV1]:
