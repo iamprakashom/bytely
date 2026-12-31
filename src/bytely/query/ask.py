@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from bytely.graph.types import GraphV1, NodeV1
+    from bytely.query.plain import PlainSearch
 
 CRUX_LINES = 8
 # With `full`, the top hits show their whole definition, up to this many
@@ -490,11 +491,13 @@ def render_ask(
     full: bool = False,
     scope: str | None = None,
     tools: Mapping[str, str] = CLI_TOOLS,
+    plain: PlainSearch | None = None,
 ) -> str:
     """The top answers, or the callers view for a structural question.
 
     `tools` names the follow-up tools the answer suggests, as the caller's
-    surface spells them (`CLI_TOOLS` or `MCP_TOOLS`).
+    surface spells them (`CLI_TOOLS` or `MCP_TOOLS`). `plain` collects what
+    reaching the best answer by hand would show.
     """
     for pattern, direction in _STRUCTURAL:
         match = pattern.search(question)
@@ -506,7 +509,9 @@ def render_ask(
                     f"ask — {question!r} (structural: "
                     f"{'callers' if direction == 'in' else 'callees'} "
                     f"of {symbol})\n\n"
-                    + render_callers(graph, seeds, direction=direction)
+                    + render_callers(
+                        graph, seeds, direction=direction, plain=plain
+                    )
                 )
 
     ranked = rank(graph, question, scope=scope)
@@ -516,6 +521,9 @@ def render_ask(
         return (
             f"{header}\n\nNo matching definitions.\n{_next_step(ranked, tools)}"
         )
+    if plain is not None:
+        plain.definitions(hits[0].node.path)
+        plain.read(hits[0].node)
     out = [header]
     for index, hit in enumerate(hits, start=1):
         node = hit.node

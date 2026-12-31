@@ -16,6 +16,7 @@ from bytely.query.common import STRUCTURAL_RELATIONS, describe, display_name
 
 if TYPE_CHECKING:
     from bytely.graph.types import EdgeV1, GraphV1, NodeV1
+    from bytely.query.plain import PlainSearch
 
 Direction = Literal["in", "out"]
 ARROW = {"in": "←", "out": "→"}
@@ -29,11 +30,13 @@ def render_callers(
     direction: Direction = "in",
     depth: int | None = 1,
     limit: int = MAX_REPORTED,
+    plain: PlainSearch | None = None,
 ) -> str:
     """Each seed with the edges reached from it, level by level.
 
     `depth=None` walks the whole connected closure in that direction. At
     most `limit` edges are listed per seed; a note says when more exist.
+    `plain` collects what finding the same edges by hand would show.
     """
     nodes = {node.id: node for node in graph.nodes}
     adjacent: dict[str, list[EdgeV1]] = {}
@@ -95,6 +98,8 @@ def render_callers(
                     f"{shown}{confidence}{via}"
                 )
                 reported += 1
+                if plain is not None and current in nodes:
+                    _find_by_hand(plain, nodes[current], target, direction)
                 if target is not None:
                     queue.append((other, level + 1))
         if len(lines) == 1:
@@ -105,3 +110,17 @@ def render_callers(
             lines.append(f"  … stopped after {limit} symbols; more exist")
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks) + "\n"
+
+
+def _find_by_hand(
+    plain: PlainSearch,
+    node: NodeV1,
+    other: NodeV1 | None,
+    direction: Direction,
+) -> None:
+    """What it takes to find one edge without the graph."""
+    if direction == "out":
+        plain.read(node)
+    elif other is not None:
+        plain.find(node.name, {node.path, other.path})
+        plain.definitions(other.path)

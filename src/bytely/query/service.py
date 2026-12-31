@@ -15,12 +15,13 @@ from bytely.graph.map import render_map
 from bytely.graph.refresh import RefreshResult, refresh_graph
 from bytely.graph.root import find_bytely_root
 from bytely.hooks.metrics import session_input_rate
-from bytely.hooks.savings import baseline_for, paths_in, with_savings
+from bytely.hooks.savings import with_savings
 from bytely.query.ask import CLI_TOOLS, render_ask
 from bytely.query.callers import Direction, render_callers
 from bytely.query.common import SourceReader, find_file, find_symbols
 from bytely.query.grep import render_grep
 from bytely.query.pattern import PatternError, line_matcher
+from bytely.query.plain import PlainSearch
 from bytely.query.skeleton import render_skeleton
 
 if TYPE_CHECKING:
@@ -121,20 +122,9 @@ class Workspace:
         return self.refresh().graph
 
 
-def _saved(
-    workspace: Workspace, text: str, paths: list[str] | None = None
-) -> str:
-    """Open `text` with its savings estimate (the files it spares reading).
-
-    `paths` defaults to the indexed files the output names.
-    """
-    graph = (
-        workspace.graph() if workspace.last is None else workspace.last.graph
-    )
-    covered = paths if paths is not None else paths_in(graph, text)
-    return with_savings(
-        text, baseline_for(graph, covered), session_input_rate(workspace.root)
-    )
+def _saved(workspace: Workspace, text: str, plain: PlainSearch) -> str:
+    """Open `text` with what it saves over a plain search, if anything."""
+    return with_savings(text, plain.chars, session_input_rate(workspace.root))
 
 
 def _in_scope(node: NodeV1, scope: str | None) -> bool:
@@ -151,7 +141,7 @@ def skeleton_text(workspace: Workspace, file: object) -> str:
     node = find_file(graph, workspace.root, name)
     if node is None:
         raise QueryError(f"No indexed file matches {name!r}")
-    return _saved(workspace, render_skeleton(graph, node), [node.path])
+    return render_skeleton(graph, node)
 
 
 def callers_text(
@@ -180,12 +170,15 @@ def callers_text(
     if not seeds:
         where = f" under {scope}" if scope else ""
         raise QueryError(f"No symbol matches {name!r}{where}")
-    return _saved(
-        workspace,
-        render_callers(
-            graph, seeds, direction=walk_direction, depth=walk_depth
-        ),
+    plain = PlainSearch(graph, SourceReader(workspace.root))
+    body = render_callers(
+        graph,
+        seeds,
+        direction=walk_direction,
+        depth=walk_depth,
+        plain=plain,
     )
+    return _saved(workspace, body, plain)
 
 
 def grep_text(
@@ -202,17 +195,21 @@ def grep_text(
         # Compiled once more by `render_grep`; here it rejects an invalid
         # pattern before the refresh.
         line_matcher(text, fixed=fixed, ignore_case=ignore_case)
+        graph = workspace.graph()
+        reader = SourceReader(workspace.root)
+        plain = PlainSearch(graph, reader)
         body = render_grep(
-            workspace.graph(),
-            SourceReader(workspace.root),
+            graph,
+            reader,
             text,
             fixed=fixed,
             ignore_case=ignore_case,
             scope=scope,
+            plain=plain,
         )
     except PatternError as error:
         raise QueryError(str(error)) from error
-    return _saved(workspace, body)
+    return _saved(workspace, body, plain)
 
 
 def ask_text(
@@ -228,24 +225,24 @@ def ask_text(
     """`ask`: ranked definitions for a question."""
     text = require_text(question, "query")
     count = parse_count(limit, "limit")
-    return _saved(
-        workspace,
-        render_ask(
-            workspace.graph(),
-            SourceReader(workspace.root),
-            text,
-            limit=count,
-            source=source,
-            full=full,
-            scope=scope,
-            tools=tools,
-        ),
+    graph = workspace.graph()
+    reader = SourceReader(workspace.root)
+    plain = PlainSearch(graph, reader)
+    body = render_ask(
+        graph,
+        reader,
+        text,
+        limit=count,
+        source=source,
+        full=full,
+        scope=scope,
+        tools=tools,
+        plain=plain,
     )
+    return _saved(workspace, body, plain)
 
 
 def map_text(workspace: Workspace, max_dirs: object = 12) -> str:
     """`map`: folders, hubs, and hotspots."""
     count = parse_count(max_dirs, "max_dirs")
-    graph = workspace.graph()
-    files = [node.path for node in graph.nodes if node.kind == "file"]
-    return _saved(workspace, render_map(graph, max_dirs=count), files)
+    return render_map(workspace.graph(), max_dirs=count)

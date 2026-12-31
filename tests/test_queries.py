@@ -14,6 +14,7 @@ from bytely.query.ask import rank, render_ask, terms
 from bytely.query.callers import render_callers
 from bytely.query.common import SourceReader, find_file, find_symbols
 from bytely.query.grep import render_grep
+from bytely.query.plain import MAX_PLAIN_CHARS, PlainSearch
 from bytely.query.skeleton import render_skeleton
 
 if TYPE_CHECKING:
@@ -452,3 +453,58 @@ def test_callers_limit_counts_every_listed_edge(tmp_path: Path) -> None:
     exact = render_callers(graph, seeds, limit=5)
     assert exact.count("calls ←") == 5
     assert "stopped after" not in exact
+
+
+def test_plain_search_counts_the_lines_grep_and_reads_would_show(
+    project: tuple[Path, GraphV1],
+) -> None:
+    root, graph = project
+
+    def size(*shown: str) -> int:
+        return sum(len(line) + 1 for line in shown)
+
+    plain = PlainSearch(graph, SourceReader(root))
+    render_callers(graph, find_symbols(graph, "Cart.total"), plain=plain)
+    assert plain.chars == size(
+        # grep -nw total, in the files with the method and its callers
+        "shop/cart.py:5:    def total(self, items: list[int]) -> int:",
+        "shop/cart.py:9:        return self.total([1, 2])",
+        "tests/test_cart.py:4:def test_cart_total_applies_discount() -> None:",
+        "tests/test_cart.py:6:    assert cart.total([3]) == 2",
+        # the other definitions in those files, to see which one calls it
+        "4:class Cart:",
+        "8:    def checkout(self) -> int:",
+        "12:class GiftCart(Cart, External):",
+        "16:TAX_RATE = 0.2  # tax",
+    ) - len("tests/test_cart.py:")
+
+    plain = PlainSearch(graph, SourceReader(root))
+    render_grep(graph, SourceReader(root), "rounded", plain=plain)
+    assert plain.chars == size(
+        "shop/pricing.py:2:    def rounded(value: int) -> int:",
+        "shop/pricing.py:4:    return rounded(amount - 1)",
+    )
+
+    plain = PlainSearch(graph, SourceReader(root))
+    render_callers(
+        graph,
+        find_symbols(graph, "Cart.checkout"),
+        direction="out",
+        plain=plain,
+    )
+    assert plain.chars == size(
+        "8\t    def checkout(self) -> int:",
+        "9\t        return self.total([1, 2])",
+    )
+
+
+def test_plain_search_has_a_ceiling(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_text(
+        "def f(x):\n    return x\n" + "f(1)  # call\n" * 5_000,
+        encoding="utf-8",
+    )
+    graph = refresh_graph(str(tmp_path)).graph
+    reader = SourceReader(tmp_path)
+    plain = PlainSearch(graph, reader)
+    render_grep(graph, reader, "f", plain=plain)
+    assert plain.chars == MAX_PLAIN_CHARS
