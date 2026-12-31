@@ -245,9 +245,9 @@ A query (CLI or MCP) that saves tokens opens with an estimate of how many:
 `[bytely] tokens saved ≈ 1,541 (86%) vs grep and reads (estimate)`. The search
 an agent did not run cannot be measured, so bytely counts the lines `grep` and
 a listing of the callers' files would have shown for the same answer, and
-subtracts its own reply. Replaying the 20 benchmark sessions that called
-`ask`, `callers`, or `grep`, the estimates add up to 18,600 tokens and the
-measured difference to 18,800; a single question can be well off. When there
+subtracts its own reply. It is meant to be low rather than high: in the latest
+14 benchmark sessions the estimates add up to 14,300 tokens and the measured
+difference to 40,600, and a single question can be off either way. When there
 is nothing to claim, no line is shown. Once a turn has been priced, the line
 also gives the dollar value at the rate the session is actually paying. Claude Code's status line (`bytely statusline`) shows the graph size,
 whether it is synced, the session's running savings, the context window used,

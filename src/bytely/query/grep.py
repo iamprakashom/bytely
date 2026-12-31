@@ -12,7 +12,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from bytely.graph.map import reference_counts
-from bytely.query.common import SourceReader, describe, span_lines
+from bytely.query.common import (
+    Definitions,
+    SourceReader,
+    describe,
+    span_lines,
+)
 from bytely.query.pattern import line_matcher
 
 if TYPE_CHECKING:
@@ -48,33 +53,17 @@ def render_grep(
         for node in graph.nodes
         if node.kind == "file" and node.path.startswith(prefix)
     )
-    definitions: dict[str, list[tuple[int, int, NodeV1]]] = {}
-    file_nodes: dict[str, NodeV1] = {}
-    for node in graph.nodes:
-        if node.kind == "file":
-            file_nodes[node.path] = node
-        else:
-            start, end = span_lines(node.span)
-            definitions.setdefault(node.path, []).append((start, end, node))
+    definitions = Definitions(graph)
 
     groups: dict[str, tuple[NodeV1, list[tuple[int, str]]]] = {}
     for path in files:
         lines = reader.lines(path)
-        spans = definitions.get(path, [])
         for number, line in enumerate(lines, start=1):
             if not matches_line(line):
                 continue
             if plain is not None:
                 plain.match(path, number)
-            enclosing = min(
-                (
-                    (end - start, node)
-                    for start, end, node in spans
-                    if start <= number <= end
-                ),
-                default=(0, file_nodes[path]),
-                key=lambda item: (item[0], item[1].id),
-            )[1]
+            enclosing = definitions.at(path, number)
             groups.setdefault(enclosing.id, (enclosing, []))[1].append(
                 (number, line.strip())
             )
