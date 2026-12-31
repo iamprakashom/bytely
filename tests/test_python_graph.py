@@ -847,11 +847,10 @@ def test_heritage_edges_and_inherited_self_calls(tmp_path: Path) -> None:
         "calls",
         "inferred",
     ) in edges
-    # Both parents define `both`: ambiguous, so no guess.
-    assert not any(
-        s == "pkg/models.py#Diamond.run" and r == "calls"
-        for s, _, r, _ in edges
-    )
+    # Both parents define `both`: Python takes the first one's.
+    assert [t for s, t, r, _ in edges if s == "pkg/models.py#Diamond.run"] == [
+        "pkg/base.py#Left.both"
+    ]
 
 
 def test_unindexed_relative_import_blocks_guessing_a_base(

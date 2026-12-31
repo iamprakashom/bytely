@@ -75,6 +75,7 @@ def test_a_name_the_package_defines_is_not_its_submodule(
         "    store: 'Store | None' = None\n",
         "    store: Store[int, list[str | None]]\n",
         "    store: Annotated[Store, 'x']\n",
+        "    store: type[Store]\n",
         # Declared or assigned in a method
         "    def __init__(self, s):\n        self.store: Store = s\n",
         "    def __init__(self, s: Store):\n        self.store = s\n",
@@ -123,7 +124,6 @@ def test_calls_on_a_typed_attribute(tmp_path: Path, members: str) -> None:
         "    store: Store | Box\n",
         "    store: list[Store]\n",
         "    store: dict[str, Store]\n",
-        "    store: type[Store]\n",
     ],
 )
 def test_an_attribute_of_unsure_type_is_not_guessed(

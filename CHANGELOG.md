@@ -21,8 +21,10 @@ The first public release, planned as the 0.1.0a1 alpha on PyPI.
   see the README for the current support matrix.
 - Shows the line that makes each call in `callers`, and lists the calls to the
   same name that could not be matched.
-- Follows Python calls through `from package import module`, through attributes
-  with a known type (`self.store.save()`), on a class by name (`Store.load()`),
-  and through generic types.
+- Follows Python calls through types across files: imports and re-exports,
+  attributes and properties, return values, `super()`, `with`, loops, and
+  containers with a declared element type.
+- No longer mistakes `import json` for the project's own `json/`, or a
+  parameter for a function of the same name elsewhere.
 - Estimates tokens saved against the `grep` output and reads a plain search
   needs, instead of against reading every matching file whole.
