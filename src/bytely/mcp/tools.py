@@ -234,7 +234,10 @@ TOOLS: tuple[Tool, ...] = (
         "the blast radius of a change. Run it before a multi-file refactor "
         "to find every affected file. The symbol may be bare (`save`), "
         "qualified (`Cache.save`), a node ID (`src/cache.py#Cache.save`), "
-        "or a file path, which covers everything defined in the file.",
+        "or a file path, which covers everything defined in the file. Each "
+        "call comes with its source line, and callers end with the calls to "
+        "the same name that could not be matched, or say there are none, so "
+        "the answer needs no second search.",
         {
             "type": "object",
             "properties": {

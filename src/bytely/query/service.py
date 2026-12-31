@@ -170,12 +170,14 @@ def callers_text(
     if not seeds:
         where = f" under {scope}" if scope else ""
         raise QueryError(f"No symbol matches {name!r}{where}")
-    plain = PlainSearch(graph, SourceReader(workspace.root))
+    reader = SourceReader(workspace.root)
+    plain = PlainSearch(graph, reader)
     body = render_callers(
         graph,
         seeds,
         direction=walk_direction,
         depth=walk_depth,
+        reader=reader,
         plain=plain,
     )
     return _saved(workspace, body, plain)

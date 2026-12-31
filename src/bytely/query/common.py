@@ -115,6 +115,38 @@ def find_file(graph: GraphV1, root: Path, file: str) -> NodeV1 | None:
     return files[matches[0]] if len(matches) == 1 else None
 
 
+class Definitions:
+    """Finds the innermost definition a source line is in."""
+
+    def __init__(self, graph: GraphV1) -> None:
+        """Index the spans of every definition in the graph."""
+        self._files: dict[str, NodeV1] = {}
+        self._spans: dict[str, list[tuple[int, int, NodeV1]]] = {}
+        for node in graph.nodes:
+            if node.kind == "file":
+                self._files[node.path] = node
+            else:
+                start, end = span_lines(node.span)
+                self._spans.setdefault(node.path, []).append((start, end, node))
+
+    @property
+    def paths(self) -> list[str]:
+        """Every indexed file, sorted."""
+        return sorted(self._files)
+
+    def at(self, path: str, number: int) -> NodeV1:
+        """The innermost definition around a line, or its file."""
+        return min(
+            (
+                (end - start, node)
+                for start, end, node in self._spans.get(path, ())
+                if start <= number <= end
+            ),
+            default=(0, self._files[path]),
+            key=lambda item: (item[0], item[1].id),
+        )[1]
+
+
 @dataclass
 class SourceReader:
     """Reads source lines relative to a root, caching each file.

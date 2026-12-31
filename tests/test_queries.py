@@ -508,3 +508,84 @@ def test_plain_search_has_a_ceiling(tmp_path: Path) -> None:
     plain = PlainSearch(graph, reader)
     render_grep(graph, reader, "f", plain=plain)
     assert plain.chars == MAX_PLAIN_CHARS
+
+
+def test_callers_show_the_call_and_what_no_edge_explains(
+    tmp_path: Path,
+) -> None:
+    files = {
+        "store.py": (
+            "class Store:\n"
+            "    def save(self): ...\n"
+            "\n"
+            "class Draft:\n"
+            "    def save(self): ...\n"
+            "    def close(self):\n"
+            "        self.save()\n"
+        ),
+        "use.py": (
+            "from store import Store\n"
+            "\n"
+            "def tidy(store: Store):\n"
+            "    # store.save() in a comment is no call\n"
+            "    store.save()\n"
+            "    store.save()  # again\n"
+            "    if store:\n"
+            "        store.save()\n"
+            "    autosave()\n"
+            "\n"
+            "def guess(thing):\n"
+            "    thing.save()\n"
+        ),
+    }
+    for name, text in files.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    graph = refresh_graph(str(tmp_path)).graph
+    reader = SourceReader(tmp_path)
+
+    text = render_callers(
+        graph, find_symbols(graph, "Store.save"), reader=reader
+    )
+    assert text == (
+        "Store.save · method · store.py:L2-L2\n"
+        "  calls ← tidy · function · use.py:L3-L9\n"
+        "    L5: store.save()\n"
+        "    L6: store.save()  # again\n"
+        "    … +1 more\n"
+        "\n"
+        # Not Draft.close, whose call has an edge to Draft.save.
+        "Other calls to the same name, target unknown:\n"
+        "  use.py:12: thing.save()  (in guess)\n"
+    )
+
+    text = render_callers(graph, find_symbols(graph, "tidy"), reader=reader)
+    assert "(no callers)" in text
+    assert "no other call to `tidy` by name" in text
+
+    # What a symbol calls has nothing left to look for.
+    out = render_callers(
+        graph,
+        find_symbols(graph, "Draft.close"),
+        direction="out",
+        reader=reader,
+    )
+    assert out.splitlines()[1:] == [
+        "  calls → Draft.save · method · store.py:L5-L5",
+        "    L7: self.save()",
+    ]
+
+
+def test_callers_only_count_the_calls_to_a_common_name(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_text(
+        "class Cache:\n    def get(self): ...\n\n"
+        "def use(x):\n" + "    x.get()\n" * 9,
+        encoding="utf-8",
+    )
+    graph = refresh_graph(str(tmp_path)).graph
+    text = render_callers(
+        graph,
+        find_symbols(graph, "Cache.get"),
+        reader=SourceReader(tmp_path),
+    )
+    assert "too many to list: 9 of `get`" in text
+    assert "a.py:5" not in text

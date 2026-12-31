@@ -510,7 +510,11 @@ def render_ask(
                     f"{'callers' if direction == 'in' else 'callees'} "
                     f"of {symbol})\n\n"
                     + render_callers(
-                        graph, seeds, direction=direction, plain=plain
+                        graph,
+                        seeds,
+                        direction=direction,
+                        reader=reader,
+                        plain=plain,
                     )
                 )
 
