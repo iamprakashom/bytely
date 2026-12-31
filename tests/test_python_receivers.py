@@ -187,3 +187,12 @@ def test_calls_on_a_class_by_name(tmp_path: Path) -> None:
         "imported",
     }
     assert _callers(tmp_path, files, "store.py#Store.check") == {"imported"}
+
+
+@pytest.mark.parametrize("code", ["a: b | 'c'\n", "x" * 300])
+def test_temporary_folder_names_work_on_windows(
+    tmp_path: Path, code: str
+) -> None:
+    assert code
+    assert set(":|<>\"?*/\\\n'").isdisjoint(tmp_path.name)
+    assert len(tmp_path.name) <= 100

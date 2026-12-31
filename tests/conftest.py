@@ -1,6 +1,7 @@
 """Shared pytest fixtures for this repository."""
 
 import os
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -33,7 +34,10 @@ def _workspace_temporary_directory(prefix: str) -> Iterator[str]:
 def tmp_path(request: pytest.FixtureRequest) -> Iterator[Path]:
     """Provide an isolated workspace temp directory with inherited access."""
     original_cwd = Path.cwd()
-    test_temp_path = TEMP_ROOT / f"{request.node.name}-{uuid4().hex}"
+    # A parametrized test's name can hold characters that Windows does not
+    # allow in a folder name, or be too long for one.
+    name = re.sub(r"[^\w.-]+", "_", request.node.name)[:60]
+    test_temp_path = TEMP_ROOT / f"{name}-{uuid4().hex}"
     test_temp_path.mkdir()
     try:
         yield test_temp_path
