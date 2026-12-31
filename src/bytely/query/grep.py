@@ -17,6 +17,7 @@ from bytely.query.pattern import line_matcher
 
 if TYPE_CHECKING:
     from bytely.graph.types import GraphV1, NodeV1
+    from bytely.query.plain import PlainSearch
 
 MAX_GROUPS = 60
 MAX_LINES_PER_GROUP = 8
@@ -31,8 +32,11 @@ def render_grep(
     fixed: bool = False,
     ignore_case: bool = False,
     scope: str | None = None,
+    plain: PlainSearch | None = None,
 ) -> str:
     """Matches grouped by enclosing symbol, most-referenced groups first.
+
+    `plain` collects the lines a plain grep prints.
 
     Raises `PatternError` for a pattern that is invalid or too slow.
     """
@@ -60,6 +64,8 @@ def render_grep(
         for number, line in enumerate(lines, start=1):
             if not matches_line(line):
                 continue
+            if plain is not None:
+                plain.match(path, number)
             enclosing = min(
                 (
                     (end - start, node)

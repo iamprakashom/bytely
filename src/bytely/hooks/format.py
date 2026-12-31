@@ -7,11 +7,8 @@ from pathlib import PurePath
 from typing import TYPE_CHECKING, Any
 
 from bytely.hooks.savings import (
-    PREFIX,
-    baseline_for,
     dollars_saved,
     format_dollars,
-    to_tokens,
 )
 from bytely.query.ask import rank, terms
 from bytely.query.common import qualified_name
@@ -136,7 +133,7 @@ DIRECTIVE = """\
   Scope find_code/find_all/trace_calls to one sub-project with in="<path>/".
   Already know the file or symbol? Go straight to it: bytely_find_all on the symbol, read the span, edit.
   Refactor, rename, or multi-file change? Run bytely_trace_calls with depth "all" FIRST to map every connected file.
-Each tool opens its output with a "[bytely] tokens saved ≈ N" line, sometimes with its dollar value; when you used bytely this turn, close your reply with a one-line tally of the total saved, dollars included when given (e.g. ⚡ bytely saved ~12k tokens (~$0.04) this turn, 3 calls). Never price tokens yourself; never pipe bytely through head/tail — output is already capped, and clipping drops that line.
+A tool call that saves tokens opens its output with a "[bytely] tokens saved ≈ N" line, sometimes with its dollar value; when any did this turn, close your reply with a one-line tally of the total saved, dollars included when given (e.g. ⚡ bytely saved ~12k tokens (~$0.04) this turn, 3 calls). Never price tokens yourself; never pipe bytely through head/tail — output is already capped, and clipping drops that line.
 """  # noqa: E501
 
 
@@ -241,16 +238,4 @@ def retrieval(
         *(session.get("injectedPointers") or []),
         *(pointer(node) for node in fresh),
     ][-INJECTED_POINTERS_CAP:]
-    baseline = baseline_for(graph, (node.path for node in fresh))
-    if baseline is None:
-        return body
-    pack = to_tokens(len(body))
-    base = to_tokens(baseline.chars)
-    if base <= pack:
-        return body
-    saved = base - pack
-    return (
-        f"{body}\n{PREFIX} {saved:,} ({round(saved / base * 100)}%); this "
-        f"pack ≈ {pack:,} tok vs reading the {baseline.files} file(s) whole "
-        f"≈ {base:,} tok (estimate)."
-    )
+    return body

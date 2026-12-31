@@ -1,10 +1,10 @@
 """How many tokens a query saved, and what they were worth.
 
-Each retrieval output opens with one line estimating the tokens it saved
-versus reading the files it covers whole. The line is a header, not a
-footer: hosts and agents clip long output from the end, and the number is
-what the PostToolUse hook sums into the session total. `sum_savings` is
-the reader for exactly the text `savings_line` writes.
+A query's output opens with one line estimating the tokens it saved versus
+finding the same answer with grep and reads (`bytely.query.plain`). The line
+is a header, not a footer: hosts and agents clip long output from the end,
+and the number is what the PostToolUse hook sums into the session total.
+`sum_savings` is the reader for exactly the text `savings_line` writes.
 
 Money is only ever shown at a measured rate: the Stop hook prices each
 turn from the transcript's `usage`, and every surface falls back to tokens
@@ -15,16 +15,9 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
-
-    from bytely.graph.types import GraphV1
 
 PREFIX = "[bytely] tokens saved ≈"
 _FOOTER = re.compile(r"\[bytely\] tokens saved ≈ ([\d,]+)")
-_PATH_TOKEN = re.compile(r"[\w./\\-]+")
 
 
 def to_tokens(chars: int) -> int:
@@ -32,99 +25,42 @@ def to_tokens(chars: int) -> int:
     return round(chars / 4)
 
 
-@dataclass(frozen=True)
-class Baseline:
-    """What reading the covered files whole would have cost."""
-
-    files: int
-    chars: int
-
-
-def baseline_for(graph: GraphV1, paths: Iterable[str]) -> Baseline | None:
-    """The summed size of the distinct `paths`, from the file nodes' sizes.
-
-    None when no path has a known size, so no estimate is claimed at all.
-    """
-    sizes = {
-        node.path: node.chars
-        for node in graph.nodes
-        if node.kind == "file" and node.chars is not None
-    }
-    files = 0
-    chars = 0
-    for path in dict.fromkeys(paths):
-        size = sizes.get(path)
-        if size is not None:
-            files += 1
-            chars += size
-    return Baseline(files, chars) if files else None
-
-
-def paths_in(graph: GraphV1, text: str) -> list[str]:
-    """Indexed file paths the text names (as `path` or `path:L1-L9`)."""
-    known = {node.path for node in graph.nodes if node.kind == "file"}
-    found = []
-    for token in _PATH_TOKEN.findall(text):
-        path = token.replace("\\", "/").rstrip(".")
-        if path in known:
-            found.append(path)
-    return list(dict.fromkeys(found))
-
-
 def format_dollars(usd: float) -> str:
     """`$0.04`, or `<$0.01` for amounts too small to show."""
     return "<$0.01" if usd < 0.01 else f"${usd:.2f}"
 
 
-def turn_nudge(saved: int, rate: float | None) -> str:
-    """The ask to report a turn total, riding along in every output.
+def savings_line(body: str, plain_chars: int, rate: float | None = None) -> str:
+    """The one-line estimate, or "" when there is nothing to claim.
 
-    Deliberately free of the `[bytely] tokens saved ≈ N` pattern, so its
-    example is never counted as a second saving.
+    `plain_chars` is what a plain search would have returned instead (see
+    `bytely.query.plain`). The line itself counts as part of the reply.
     """
-    sum_hint = " — sum each such line across your bytely calls — e.g. "
-    if rate is None or saved <= 0:
-        return (
-            " At the end of your reply, tell the user the total bytely tokens "
-            f'saved this turn{sum_hint}"⚡ bytely saved ~N tokens this turn".'
-        )
-    usd = saved * rate / 1_000_000
+    base = to_tokens(plain_chars)
+    saved = base - to_tokens(len(body))
+    if saved <= 0:
+        return ""
+    # The line's own length hardly depends on the number in it.
+    saved -= to_tokens(len(_line(saved, base, rate)))
+    return _line(saved, base, rate) if saved > 0 else ""
+
+
+def _line(saved: int, base: int, rate: float | None) -> str:
+    worth = example = ""
+    if rate is not None:
+        worth = f", worth {format_dollars(saved * rate / 1_000_000)}"
+        example = " (~$X)"
+    # The example must not match `_FOOTER`, or it would count as a saving.
     return (
-        f" This call is worth {format_dollars(usd)} at the rate this session "
-        "is actually paying for input tokens. At the end of your reply, tell "
-        "the user the total bytely tokens saved this turn and what they were "
-        f'worth{sum_hint}"⚡ bytely saved ~N tokens (~$X) this turn".'
+        f"{PREFIX} {saved:,} ({round(saved / base * 100)}%) vs grep and "
+        f"reads (estimate{worth}). End your reply with the total of these "
+        f'lines: "⚡ bytely saved ~N tokens{example} this turn".'
     )
 
 
-def savings_line(
-    body: str, baseline: Baseline | None, rate: float | None = None
-) -> str:
-    """The one-line estimate, or "" when there is nothing honest to claim.
-
-    Nothing is claimed without a baseline, or when the output is not
-    smaller than the files (tiny files, where pointers cost as much).
-    """
-    if baseline is None or baseline.chars <= 0:
-        return ""
-    pack = to_tokens(len(body))
-    base = to_tokens(baseline.chars)
-    if base <= pack:
-        return ""
-    saved = base - pack
-    percent = round(saved / base * 100)
-    return (
-        f"{PREFIX} {saved:,} ({percent}%) — this output ≈ {pack:,} tok vs "
-        f"reading the {baseline.files} file(s) it covers whole ≈ {base:,} tok "
-        "(estimate)." + turn_nudge(saved, rate)
-    )
-
-
-def with_savings(
-    body: str, baseline: Baseline | None, rate: float | None = None
-) -> str:
+def with_savings(body: str, plain_chars: int, rate: float | None = None) -> str:
     """`body` with its savings line on top (once: it is summed by hooks)."""
-    line = savings_line(body, baseline, rate)
+    line = savings_line(body, plain_chars, rate)
     return f"{line}\n\n{body}" if line else body
 
 

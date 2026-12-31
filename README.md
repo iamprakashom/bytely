@@ -241,11 +241,15 @@ user-level copies in `~/.claude/settings.json` that step aside in projects
 with their own. Codex gets the same in `~/.codex/hooks.json`, and Cursor
 gets tool-use accounting in `.cursor/hooks.json`.
 
-Every query (CLI or MCP) opens with its estimated saving:
-`[bytely] tokens saved ≈ 9,900 (97%) — this output ≈ 300 tok vs reading the 2
-file(s) it covers whole ≈ 10,200 tok (estimate)`. Once a turn has been
-priced, it also gives the dollar value at the rate the session is actually
-paying. Claude Code's status line (`bytely statusline`) shows the graph size,
+A query (CLI or MCP) that saves tokens opens with an estimate of how many:
+`[bytely] tokens saved ≈ 1,541 (86%) vs grep and reads (estimate)`. The search
+an agent did not run cannot be measured, so bytely counts the lines `grep` and
+a listing of the callers' files would have shown for the same answer, and
+subtracts its own reply. Replaying the 20 benchmark sessions that called
+`ask`, `callers`, or `grep`, the estimates add up to 18,600 tokens and the
+measured difference to 18,800; a single question can be well off. When there
+is nothing to claim, no line is shown. Once a turn has been priced, the line
+also gives the dollar value at the rate the session is actually paying. Claude Code's status line (`bytely statusline`) shows the graph size,
 whether it is synced, the session's running savings, the context window used,
 and the last file edited. An existing status line is never replaced.
 
@@ -379,6 +383,7 @@ src/bytely/
     skeleton.py           `bytely skeleton`
     callers.py            `bytely callers` (edges in or out, to any depth)
     grep.py               `bytely grep` (grouped by enclosing symbol)
+    plain.py              What grep and reads would have shown instead
     pattern.py            Matches agent-written patterns under a time limit
     ask.py                `bytely ask` (lexical ranking + PageRank)
   ingest/fs.py            .gitignore-aware file walker

@@ -16,7 +16,7 @@ from bytely.hooks.metrics import (
     command_invokes_bytely,
     format_session_stats,
 )
-from bytely.hooks.savings import Baseline, savings_line, sum_savings
+from bytely.hooks.savings import savings_line, sum_savings
 from bytely.hooks.statusline import render
 from bytely.hooks.transcript import (
     has_savings_tally,
@@ -69,13 +69,16 @@ def _context(out: str | None) -> str:
 
 
 def test_savings_line_round_trips_and_skips_tiny_outputs() -> None:
-    line = savings_line("x" * 400, Baseline(files=2, chars=40_000))
-    assert line.startswith("[bytely] tokens saved ≈ 9,900 (99%)")
-    assert "2 file(s)" in line
+    line = savings_line("x" * 400, 8_000)
+    # 2,000 tokens less the reply's 100, and less the line's own length.
+    saved = 2_000 - 100 - round(len(line) / 4)
+    assert line.startswith(f"[bytely] tokens saved ≈ {saved:,} (")
     # The nudge's example is never counted as a second saving.
-    assert sum_savings(line + "\n" + line) == 19_800
-    assert savings_line("x" * 400, Baseline(files=1, chars=100)) == ""
-    assert "$" in savings_line("x", Baseline(1, 40_000), rate=3.0)
+    assert sum_savings(line + "\n" + line) == 2 * saved
+    assert savings_line("x" * 400, 100) == ""
+    # A saving smaller than the line announcing it is no saving.
+    assert savings_line("x" * 400, 440) == ""
+    assert "worth $" in savings_line("x", 80_000, rate=3.0)
 
 
 def test_query_outputs_open_with_their_savings(
@@ -83,12 +86,23 @@ def test_query_outputs_open_with_their_savings(
 ) -> None:
     repo = _repo(tmp_path, monkeypatch)
     runner = CliRunner()
-    out = runner.invoke(
-        main, ["callers", "compute_invoice_total", "--root", str(repo)]
+    arguments = ["callers", "compute_invoice_total", "--root", str(repo)]
+    small = runner.invoke(main, arguments)
+    assert small.exit_code == 0, small.output
+    # grep answers this in three short lines. The long file they are in was
+    # never going to be read whole, so it is not a saving.
+    assert "tokens saved" not in small.output
+
+    # Finding which of many functions makes the call takes more than grep.
+    others = "".join(
+        f"\n\ndef unrelated_step_{i}(cart):\n    return cart\n"
+        for i in range(60)
     )
-    assert out.exit_code == 0, out.output
-    assert out.output.startswith("[bytely] tokens saved ≈")
-    assert "checkout" in out.output
+    (repo / "checkout.py").write_text(CHECKOUT + others, encoding="utf-8")
+    large = runner.invoke(main, arguments)
+    assert large.output.startswith("[bytely] tokens saved ≈")
+    assert "checkout" in large.output
+    assert 0 < sum_savings(large.output) < len(CHECKOUT + others) / 4
 
 
 def test_session_start_orients_and_user_level_defers(
