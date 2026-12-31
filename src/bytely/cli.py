@@ -447,6 +447,13 @@ def grep(
 @main.command()
 @click.argument("question")
 @click.option(
+    "--also",
+    default="",
+    metavar="WORDS",
+    help="Words and names the code may use for this: synonyms, and "
+    'identifiers you would guess ("login authenticate sign_in")',
+)
+@click.option(
     "-n", "limit", type=click.IntRange(min=1), default=8, show_default=True
 )
 @click.option("--source", is_flag=True, help="Show each hit's first lines")
@@ -461,6 +468,7 @@ def grep(
 def ask(
     ctx: click.Context,
     question: str,
+    also: str,
     limit: int,
     source: bool,
     full: bool,
@@ -475,6 +483,7 @@ def ask(
         lambda: ask_text(
             workspace,
             question,
+            also=also,
             limit=limit,
             source=source,
             full=full,

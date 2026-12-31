@@ -11,6 +11,11 @@ personalized PageRank over the call and inheritance edges, seeded by those
 scores, then lifts code that is central to the matches. Structural
 questions ("who calls X", "what does X call") go straight to `callers`.
 
+The code often has another word for what is asked: "insert many rows at once"
+is `bulk_create`. Matching words cannot bridge that, but an agent can: it
+guesses such names well, once it is asked to. So a question comes with other
+words the code may use (`also`).
+
 A term matches in three tiers, strongest first: an exact word of the text
 (`echo` in `echo` or `style_echo`), a word that starts with the term, or
 that the term starts with in a name (`opt` for `option`, a prefix of
@@ -101,6 +106,9 @@ ITERATIONS = 20
 PAGERANK_SEEDS = 200
 NEIGHBOURHOOD_HOPS = 2
 FILE_PENALTY = 0.5
+# A class's text holds the words of all its methods, so it would otherwise
+# outrank the one method that answers the question.
+CLASS_PENALTY = 0.7
 # A variable bound to an import (`var f = require('./utils').f`) points at a
 # definition elsewhere; it shares the definition's name, so it would
 # otherwise outrank the code it imports.
@@ -237,13 +245,17 @@ class Hit:
 
 
 def rank(
-    graph: GraphV1, question: str, *, scope: str | None = None
+    graph: GraphV1, question: str, *, also: str = "", scope: str | None = None
 ) -> list[Hit]:
     """Definitions ordered by relevance to `question`, best first.
+
+    `also` holds other words the code may use for the same thing. They count
+    like the question's own: weighing them apart ranked no better.
 
     At most `RESCORE_LIMIT` definitions are returned: the strongest matches
     of a first pass over all of them.
     """
+    question = f"{question} {also}"
     query = list(dict.fromkeys(terms(question)))
     if not query:
         return []
@@ -322,6 +334,8 @@ def rank(
         score *= (matched / len(query)) ** 0.5
         if node.kind == "file":
             score *= FILE_PENALTY
+        elif node.kind == "class":
+            score *= CLASS_PENALTY
         elif node.kind == "variable" and _IMPORT_ALIAS.search(
             node.signature or ""
         ):
@@ -486,6 +500,7 @@ def render_ask(
     reader: SourceReader,
     question: str,
     *,
+    also: str = "",
     limit: int = 8,
     source: bool = False,
     full: bool = False,
@@ -495,6 +510,7 @@ def render_ask(
 ) -> str:
     """The top answers, or the callers view for a structural question.
 
+    `also` holds other words the code may use for what is asked.
     `tools` names the follow-up tools the answer suggests, as the caller's
     surface spells them (`CLI_TOOLS` or `MCP_TOOLS`). `plain` collects what
     reaching the best answer by hand would show.
@@ -518,7 +534,7 @@ def render_ask(
                     )
                 )
 
-    ranked = rank(graph, question, scope=scope)
+    ranked = rank(graph, question, also=also, scope=scope)
     hits = ranked[:limit]
     header = f"ask — {question!r} (lexical, {len(hits)} results)"
     if not hits:

@@ -3,7 +3,8 @@
 Usage:
     python bench/search.py [NAME ...] [--misses] [--json OUT]
 
-Fetch the corpus first: `python bench/fetch.py click requests django`.
+Fetch the corpus first: `python bench/fetch.py click requests django flask
+httpx rich mcp-sdk`.
 Each question is ranked against its repository's graph, and scored by the
 position of the first accepted answer:
 
@@ -11,6 +12,9 @@ position of the first accepted answer:
   `bytely_find_code` returns by default)
 - `MRR`: the mean of 1 / position, counting 0 beyond the tenth
 - `median ms`: time to rank one question, on an already loaded graph
+
+Each is asked twice: alone, and with the other words that an agent would add
+(`also`), which is how `bytely_find_code` asks for it.
 
 Tuning and held-out questions are reported apart. `--misses` lists only the
 tuning ones, because looking at held-out failures turns them into tuning
@@ -40,7 +44,7 @@ if TYPE_CHECKING:
     from bytely.graph.types import GraphV1
 
 QUESTIONS_FILE = BENCH_DIR / "search.toml"
-SPLITS = ("tune", "held-out")
+SPLITS = ("tune", "held-out", "independent")
 # Positions past this count as not found.
 DEPTH = 10
 
@@ -55,6 +59,7 @@ class Outcome:
     position: int | None
     seconds: float
     first: str | None
+    guided: bool = False
 
 
 def load_questions(names: Sequence[str] = ()) -> list[dict[str, Any]]:
@@ -96,10 +101,12 @@ def summarize(outcomes: Sequence[Outcome]) -> dict[str, float]:
     }
 
 
-def ask(graph: GraphV1, question: dict[str, Any]) -> Outcome:
-    """Rank one question and find its answer."""
+def ask(
+    graph: GraphV1, question: dict[str, Any], *, guided: bool = False
+) -> Outcome:
+    """Rank one question, `guided` by its other words, and find its answer."""
     began = time.perf_counter()
-    hits = rank(graph, question["ask"])
+    hits = rank(graph, question["ask"], also=question["also"] if guided else "")
     seconds = time.perf_counter() - began
     ranked = [hit.node.id for hit in hits[:DEPTH]]
     return Outcome(
@@ -109,6 +116,7 @@ def ask(graph: GraphV1, question: dict[str, Any]) -> Outcome:
         position_of(question["answers"], ranked),
         seconds,
         ranked[0] if ranked else None,
+        guided,
     )
 
 
@@ -150,24 +158,35 @@ def main() -> int:
             sys.exit(f"{name} is not fetched; run bench/fetch.py {name}")
         graph = refresh_graph(str(tree)).graph
         outcomes += [
-            ask(graph, question)
+            ask(graph, question, guided=guided)
+            for guided in (False, True)
             for question in questions
             if question["repository"] == name
         ]
-    print_table(outcomes)
+    for guided, title in ((False, "Question alone"), (True, "With `also`")):
+        print(f"\n{title}\n")
+        print_table([o for o in outcomes if o.guided is guided])
 
     if args.misses:
         print("\nTuning questions not answered in the first five:")
         for miss in outcomes:
             if miss.split == "tune" and (miss.position or DEPTH) > 5:
                 where = miss.position or f"not in the first {DEPTH}"
-                print(f"- {miss.repository}: {miss.ask!r}: {where}")
+                way = " (with `also`)" if miss.guided else ""
+                print(f"- {miss.repository}: {miss.ask!r}{way}: {where}")
                 print(f"  first: {miss.first}")
     if args.json:
         report = {
-            split: summarize(group)
+            f"{split}, with also" if guided else split: summarize(group)
+            for guided in (False, True)
             for split in SPLITS
-            if (group := [o for o in outcomes if o.split == split])
+            if (
+                group := [
+                    o
+                    for o in outcomes
+                    if o.split == split and o.guided is guided
+                ]
+            )
         }
         tuning = [asdict(o) for o in outcomes if o.split == "tune"]
         args.json.write_text(

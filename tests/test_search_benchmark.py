@@ -52,7 +52,9 @@ def test_the_question_set_is_well_formed(search: ModuleType) -> None:
     assert Counter(q["split"] for q in questions) == {
         "tune": 40,
         "held-out": 20,
+        "independent": 60,
     }
-    assert len({(q["repository"], q["ask"]) for q in questions}) == 60
+    assert len({(q["repository"], q["ask"]) for q in questions}) == 120
     assert {q["repository"] for q in questions} <= set(search.load_corpus())
     assert all("#" in a for q in questions for a in q["answers"])
+    assert all(q["also"].strip() for q in questions)

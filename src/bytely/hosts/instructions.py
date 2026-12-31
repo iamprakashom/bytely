@@ -20,9 +20,11 @@ Before grepping or opening source files, ask the graph. Call the MCP tools
 either in shell pipes: output is already capped.
 
 - **Where is X / how does Y work** → `bytely_find_code` (MCP) or
-  `bytely ask "<question>" --source`: ranked definitions with their code
-  inlined. The top hit is usually the answer; open a file only at the span it
-  names, and only when the shown lines are not enough.
+  `bytely ask "<question>" --also "<words>" --source`: ranked definitions
+  with their code inlined. It matches words, so always pass `also`: synonyms
+  and identifiers the code may use (`login authenticate sign_in session`).
+  The top hit is usually the answer; open a file only at the span it names,
+  and only when the shown lines are not enough.
 - **Every occurrence of a pattern** → `bytely_find_all` or
   `bytely grep "<literal>"`: exhaustive, grouped by enclosing function. Use it
   instead of `ask` when you need all matches, not the best ones.
