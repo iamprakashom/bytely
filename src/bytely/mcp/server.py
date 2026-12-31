@@ -49,7 +49,8 @@ INSTRUCTIONS = (
     "its exact file:line span, and who calls what. Prefer these tools to "
     "grepping and reading files; one call usually replaces several reads. "
     'bytely_find_code answers "how does X work" / "where is Y" with '
-    "ranked definitions (add source=true to see the code); "
+    "ranked definitions and their code (put synonyms and names you would "
+    "guess in `also`: it matches words); "
     "bytely_find_all finds every occurrence of a pattern; "
     'bytely_trace_calls shows callers or callees, and with depth="all" '
     "the blast radius of a change; bytely_file_api lists a file's API; "

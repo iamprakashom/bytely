@@ -110,6 +110,7 @@ def _find_code(workspace: Workspace, arguments: dict[str, Any]) -> str:
     return ask_text(
         workspace,
         arguments.get("query"),
+        also=_text(arguments, "also"),
         limit=arguments.get("limit", 5),
         source=_flag(arguments, "source", True),
         full=_flag(arguments, "full", False),
@@ -183,6 +184,15 @@ TOOLS: tuple[Tool, ...] = (
                     "description": "What you want to understand, in plain "
                     "words",
                 },
+                "also": {
+                    "type": "string",
+                    "description": "Words and names the code itself may use "
+                    "for this, separated by spaces: synonyms, and "
+                    'identifiers you would guess. For "log a user in": '
+                    '"login authenticate sign_in session". The search only '
+                    "matches words, so your guesses often decide whether it "
+                    "finds the answer",
+                },
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
@@ -200,7 +210,7 @@ TOOLS: tuple[Tool, ...] = (
                 },
                 "in": _IN,
             },
-            "required": ["query"],
+            "required": ["query", "also"],
         },
         _find_code,
     ),

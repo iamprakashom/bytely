@@ -589,3 +589,34 @@ def test_callers_only_count_the_calls_to_a_common_name(tmp_path: Path) -> None:
     )
     assert "too many to list: 9 of `get`" in text
     assert "a.py:5" not in text
+
+
+def test_ask_uses_other_words_and_prefers_a_method_to_its_class(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "rows.py").write_text(
+        "class Rows:\n"
+        "    def bulk_create(self, objects):\n"
+        "        return self.save_all(objects)\n\n"
+        "    def save_all(self, objects):\n"
+        "        return [o.save() for o in objects]\n\n"
+        "class InsertPanel:\n"
+        "    def insert_many_rows(self):\n"
+        "        return 'a drawing of rows'\n",
+        encoding="utf-8",
+    )
+    graph = refresh_graph(str(tmp_path)).graph
+
+    def first(question: str, also: str = "") -> str:
+        return rank(graph, question, also=also)[0].node.name
+
+    question = "insert objects at once"
+    assert first(question) != "bulk_create"
+    assert first(question, "bulk_create batch") == "bulk_create"
+    # The class holds every word of its methods, and would come first.
+    assert first("bulk create the objects") == "bulk_create"
+
+    text = render_ask(
+        graph, SourceReader(tmp_path), question, also="bulk_create batch"
+    )
+    assert "1. Rows.bulk_create" in text

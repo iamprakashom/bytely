@@ -146,7 +146,7 @@ bytely callers SYMBOL         # who calls SYMBOL (exact graph edges)
 bytely callers SYMBOL --direction out --depth 2   # what it calls, 2 levels
 bytely callers SYMBOL --depth all                 # the whole blast radius
 bytely grep PATTERN [-i] [--fixed] [--in DIR]     # every match, by symbol
-bytely ask "how is the cache invalidated" [--source | --full] [-n 8]
+bytely ask "how is the cache invalidated" [--also "evict expire ttl"] [--source | --full] [-n 8]
 # queries take --root DIR (default: the nearest folder with a graph)
 bytely mcp [DIR]              # MCP server on stdin/stdout, for agents
 bytely stats [DIR] [--json]   # the latest agent session: reads, tokens saved
@@ -423,11 +423,12 @@ each, and a reviewed manifest listing every accepted difference with a reason
 code; `tests/test_reference_parity.py` fails on any new difference, and on any
 listed one that no longer occurs. The tests only read the committed baselines.
 
-`bench/search.py` scores `bytely ask` on 60 questions with known answers about
-Click, Requests, and Django (`bench/search.toml`). Fetch the repositories with
-`python bench/fetch.py click requests django`, and compare the scores before
-and after any change to ranking. A third of the questions are held out: judge a
-change by them, but do not tune to them.
+`bench/search.py` scores `bytely ask` on 120 questions with known answers about
+seven Python projects (`bench/search.toml`), each asked alone and with the other
+words an agent guessed for it (`also`). Fetch the repositories with `python
+bench/fetch.py click requests django flask httpx rich mcp-sdk`, and compare the
+scores before and after any change to ranking. Two thirds of the questions are
+held out: judge a change by them, but do not tune to them.
 
 `bench/agent.py` asks whether Bytely helps a real agent. It gives Claude Code
 the questions in `bench/agent.toml` with and without Bytely's tools, and

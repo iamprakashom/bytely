@@ -9,363 +9,848 @@
 #
 # `split = "tune"` questions may guide ranking changes. `split = "held-out"`
 # ones may not: look at their total only, to check that a change generalizes.
+# `split = "independent"` ones are held out too. Other agents wrote them, from
+# the source and without seeing what the search returns.
+#
+# `also` holds the other words an agent would search with. An agent wrote them
+# from the question and the project's name alone, without reading any code.
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "how is terminal color text printed"
+also = "echo secho style ansi fg color"
 answers = ["src/click/termui.py#secho", "src/click/termui.py#style"]
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "convert parameter value to a file object"
+also = "File convert open_file LazyFile path mode"
 answers = ["src/click/types.py#File.convert"]
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "prompt the user for input"
+also = "prompt input value_proc hide_input termui"
 answers = ["src/click/termui.py#prompt"]
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "how are command line options parsed"
+also = "OptionParser parse_args _process_opts argv Option"
 answers = ["src/click/parser.py#OptionParser.parse_args", "src/click/core.py#Command.parse_args"]
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "ask user to confirm yes or no"
+also = "confirm yes_no abort default prompt"
 answers = ["src/click/termui.py#confirm"]
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "generate shell completion script"
+also = "shell_completion ShellComplete bash zsh fish source_template"
 answers = ["src/click/shell_completion.py#ShellComplete.source"]
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "run a command in tests and capture output"
+also = "CliRunner invoke isolation Result output"
 answers = ["src/click/testing.py#CliRunner.invoke"]
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "print page of long output through a pager"
+also = "echo_via_pager pager less _pipepager"
 answers = ["src/click/termui.py#echo_via_pager", "src/click/_termui_impl.py#pager"]
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "wrap help text to the terminal width"
+also = "wrap_text TextWrapper HelpFormatter width terminal_size"
 answers = ["src/click/formatting.py#wrap_text"]
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "open a file in the user's editor"
+also = "edit Editor EDITOR VISUAL edit_file"
 answers = ["src/click/termui.py#edit", "src/click/_termui_impl.py#Editor.edit"]
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "suggest similar option names after a typo"
+also = "NoSuchOption possibilities get_close_matches suggestion BadOptionUsage"
 answers = ["src/click/exceptions.py#NoSuchOption.format_message", "src/click/parser.py#OptionParser._process_opts"]
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "read an option value from an environment variable"
+also = "envvar auto_envvar_prefix value_from_envvar os.environ resolve_envvar_value"
 answers = ["src/click/core.py#Parameter.resolve_envvar_value", "src/click/core.py#Option.resolve_envvar_value"]
 
 [[question]]
 repository = "click"
 split = "tune"
 ask = "where is the application config directory chosen"
+also = "get_app_dir APPDATA XDG_CONFIG_HOME roaming posix"
 answers = ["src/click/utils.py#get_app_dir"]
 
 [[question]]
 repository = "click"
 split = "held-out"
 ask = "clear the screen"
+also = "clear termui cls isatty"
 answers = ["src/click/termui.py#clear"]
 
 [[question]]
 repository = "click"
 split = "held-out"
 ask = "limit a number to a minimum and maximum"
+also = "IntRange FloatRange clamp _NumberRangeBase min max"
 answers = ["src/click/types.py#_NumberRangeBase.convert"]
 
 [[question]]
 repository = "click"
 split = "held-out"
 ask = "remove ansi escape codes from a string"
+also = "strip_ansi unstyle _ansi_re should_strip_ansi"
 answers = ["src/click/_compat.py#strip_ansi"]
 
 [[question]]
 repository = "click"
 split = "held-out"
 ask = "wait for a single key press"
+also = "getchar pause raw_terminal getch keypress"
 answers = ["src/click/termui.py#getchar", "src/click/termui.py#pause"]
 
 [[question]]
 repository = "click"
 split = "held-out"
 ask = "exit when the version flag is passed"
+also = "version_option callback ctx.exit is_eager print_version"
 answers = ["src/click/decorators.py#version_option"]
 
 [[question]]
 repository = "click"
 split = "held-out"
 ask = "find a subcommand by its name"
+also = "get_command resolve_command Group MultiCommand list_commands"
 answers = ["src/click/core.py#MultiCommand.resolve_command", "src/click/core.py#Group.get_command"]
 
 [[question]]
 repository = "click"
 split = "held-out"
 ask = "create a temporary directory for a test"
+also = "isolated_filesystem tempfile mkdtemp CliRunner chdir"
 answers = ["src/click/testing.py#CliRunner.isolated_filesystem"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "follow http redirects"
+also = "resolve_redirects Location allow_redirects rebuild_method SessionRedirectMixin"
 answers = ["src/requests/sessions.py#SessionRedirectMixin.resolve_redirects"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "merge session settings with request settings"
+also = "merge_setting merge_environment_settings prepare_request merge_hooks"
 answers = ["src/requests/sessions.py#merge_setting", "src/requests/sessions.py#Session.merge_environment_settings"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "add basic authentication header"
+also = "HTTPBasicAuth _basic_auth_str Authorization b64encode prepare_auth"
 answers = ["src/requests/auth.py#HTTPBasicAuth.__call__", "src/requests/auth.py#_basic_auth_str"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "detect the encoding of a response from headers"
+also = "get_encoding_from_headers content-type charset apparent_encoding"
 answers = ["src/requests/utils.py#get_encoding_from_headers"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "raise an error for bad status codes"
+also = "raise_for_status HTTPError status_code ok reason"
 answers = ["src/requests/models.py#Response.raise_for_status"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "strip auth when redirected to another host"
+also = "rebuild_auth should_strip_auth Authorization hostname"
 answers = ["src/requests/sessions.py#SessionRedirectMixin.should_strip_auth", "src/requests/sessions.py#SessionRedirectMixin.rebuild_auth"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "encode multipart file uploads"
+also = "_encode_files multipart encode_multipart_formdata boundary RequestField"
 answers = ["src/requests/models.py#RequestEncodingMixin._encode_files"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "verify ssl certificates"
+also = "cert_verify verify ca_certs REQUESTS_CA_BUNDLE cert_reqs"
 answers = ["src/requests/adapters.py#HTTPAdapter.cert_verify"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "read the response body in chunks"
+also = "iter_content iter_lines chunk_size stream generate"
 answers = ["src/requests/models.py#Response.iter_content"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "answer a digest auth challenge"
+also = "HTTPDigestAuth handle_401 build_digest_header nonce www-authenticate"
 answers = ["src/requests/auth.py#HTTPDigestAuth.handle_401", "src/requests/auth.py#HTTPDigestAuth.build_digest_header"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "should this url bypass the proxy"
+also = "should_bypass_proxies no_proxy proxy_bypass get_environ_proxies"
 answers = ["src/requests/utils.py#should_bypass_proxies"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "look up a password in the netrc file"
+also = "get_netrc_auth netrc NETRC authenticators"
 answers = ["src/requests/utils.py#get_netrc_auth"]
 
 [[question]]
 repository = "requests"
 split = "tune"
 ask = "turn a dictionary into cookies"
+also = "cookiejar_from_dict RequestsCookieJar add_dict_to_cookiejar create_cookie"
 answers = ["src/requests/cookies.py#cookiejar_from_dict"]
 
 [[question]]
 repository = "requests"
 split = "held-out"
 ask = "parse the json body of a response"
+also = "json loads JSONDecodeError guess_json_utf content"
 answers = ["src/requests/models.py#Response.json"]
 
 [[question]]
 repository = "requests"
 split = "held-out"
 ask = "build the full url with query parameters"
+also = "prepare_url _encode_params urlencode params requote_uri"
 answers = ["src/requests/models.py#PreparedRequest.prepare_url"]
 
 [[question]]
 repository = "requests"
 split = "held-out"
 ask = "pick the adapter for a url"
+also = "get_adapter mount adapters prefix startswith"
 answers = ["src/requests/sessions.py#Session.get_adapter"]
 
 [[question]]
 repository = "requests"
 split = "held-out"
 ask = "retry failed connections"
+also = "max_retries Retry HTTPAdapter MaxRetryError ConnectionError"
 answers = ["src/requests/adapters.py#HTTPAdapter.__init__", "src/requests/adapters.py#HTTPAdapter.send"]
 
 [[question]]
 repository = "requests"
 split = "held-out"
 ask = "set the content length of a request"
+also = "prepare_content_length Content-Length super_len prepare_body"
 answers = ["src/requests/models.py#PreparedRequest.prepare_content_length"]
 
 [[question]]
 repository = "requests"
 split = "held-out"
 ask = "case insensitive headers"
+also = "CaseInsensitiveDict lower_items headers structures"
 answers = ["src/requests/structures.py#CaseInsensitiveDict"]
 
 [[question]]
 repository = "requests"
 split = "held-out"
 ask = "work out the size of a request body"
+also = "super_len fileno tell seek __len__"
 answers = ["src/requests/utils.py#super_len"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "check a csrf token"
+also = "CsrfViewMiddleware process_view _check_token csrfmiddlewaretoken _does_token_match"
 answers = ["django/middleware/csrf.py#CsrfViewMiddleware._check_token", "django/middleware/csrf.py#_does_token_match"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "hash a password"
+also = "make_password PBKDF2PasswordHasher encode salt hashers"
 answers = ["django/contrib/auth/hashers.py#make_password"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "run pending database migrations"
+also = "migrate MigrationExecutor MigrationLoader apply_migration migration_plan"
 answers = ["django/db/migrations/executor.py#MigrationExecutor.migrate", "django/core/management/commands/migrate.py#Command.handle"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "resolve a url path to a view"
+also = "URLResolver resolve ResolverMatch URLPattern get_resolver"
 answers = ["django/urls/resolvers.py#URLResolver.resolve"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "send an email message"
+also = "send_mail EmailMessage EmailBackend send_messages smtp"
 answers = ["django/core/mail/__init__.py#send_mail", "django/core/mail/message.py#EmailMessage.send"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "compile queryset to SQL"
+also = "SQLCompiler as_sql get_compiler Query execute_sql"
 answers = ["django/db/models/sql/compiler.py#SQLCompiler.as_sql"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "render a template to a response"
+also = "render TemplateResponse render_to_string loader get_template"
 answers = ["django/shortcuts.py#render"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "start a database transaction"
+also = "atomic Atomic savepoint set_autocommit on_commit"
 answers = ["django/db/transaction.py#Atomic.__enter__", "django/db/transaction.py#atomic"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "log a user in"
+also = "login authenticate auth_login SESSION_KEY user_logged_in"
 answers = ["django/contrib/auth/__init__.py#login"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "fetch related objects in one query to avoid n+1"
+also = "select_related prefetch_related prefetch_related_objects Prefetch RelatedPopulator"
 answers = ["django/db/models/query.py#prefetch_related_objects", "django/db/models/query.py#QuerySet.prefetch_related", "django/db/models/query.py#QuerySet.select_related"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "split a list of results into pages"
+also = "Paginator Page page get_page num_pages"
 answers = ["django/core/paginator.py#Paginator.page", "django/core/paginator.py#Paginator"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "insert many rows at once"
+also = "bulk_create _batched_insert InsertQuery batch_size"
 answers = ["django/db/models/query.py#QuerySet.bulk_create"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "escape html in a string"
+also = "escape html.escape conditional_escape mark_safe SafeString"
 answers = ["django/utils/html.py#escape"]
 
 [[question]]
 repository = "django"
 split = "tune"
 ask = "detect model changes and generate migrations"
+also = "makemigrations MigrationAutodetector changes ProjectState _detect_changes"
 answers = ["django/db/migrations/autodetector.py#MigrationAutodetector._detect_changes", "django/db/migrations/autodetector.py#MigrationAutodetector.changes"]
 
 [[question]]
 repository = "django"
 split = "held-out"
 ask = "return a 404 when an object does not exist"
+also = "get_object_or_404 Http404 DoesNotExist get_list_or_404"
 answers = ["django/shortcuts.py#get_object_or_404"]
 
 [[question]]
 repository = "django"
 split = "held-out"
 ask = "reload the server when code changes"
+also = "autoreload StatReloader WatchmanReloader run_with_reloader file_changed"
 answers = ["django/utils/autoreload.py#run_with_reloader", "django/utils/autoreload.py#BaseReloader.run"]
 
 [[question]]
 repository = "django"
 split = "held-out"
 ask = "sign a value so it cannot be tampered with"
+also = "Signer TimestampSigner signing dumps salted_hmac unsign"
 answers = ["django/core/signing.py#Signer.sign"]
 
 [[question]]
 repository = "django"
 split = "held-out"
 ask = "make a url friendly slug from a title"
+also = "slugify SlugField allow_unicode prepopulated"
 answers = ["django/utils/text.py#slugify"]
 
 [[question]]
 repository = "django"
 split = "held-out"
 ask = "get a row or create it if missing"
+also = "get_or_create update_or_create IntegrityError _extract_model_params"
 answers = ["django/db/models/query.py#QuerySet.get_or_create"]
 
 [[question]]
 repository = "django"
 split = "held-out"
 ask = "protect pages from being shown in a frame"
+also = "XFrameOptionsMiddleware X-Frame-Options clickjacking xframe_options_deny frame-ancestors"
 answers = ["django/middleware/clickjacking.py#XFrameOptionsMiddleware.process_response", "django/middleware/clickjacking.py#XFrameOptionsMiddleware"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "How do environment variables with FLASK_ become settings?"
+also = "from_prefixed_env config environ prefix loads"
+answers = ["src/flask/config.py#Config.from_prefixed_env"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "Where is the session cookie written onto responses?"
+also = "save_session set_cookie SecureCookieSessionInterface process_response"
+answers = ["src/flask/sessions.py#SecureCookieSessionInterface.save_session"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "Turn whatever a view returns into a response"
+also = "make_response finalize_request response_class view_rv"
+answers = ["src/flask/app.py#Flask.make_response"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "Which custom handler gets picked for a raised error?"
+also = "find_error_handler errorhandler handle_user_exception error_handler_spec"
+answers = ["src/flask/sansio/app.py#App._find_error_handler"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "What happens when a crash goes completely uncaught?"
+also = "handle_exception InternalServerError log_exception got_request_exception PROPAGATE_EXCEPTIONS"
+answers = ["src/flask/app.py#Flask.handle_exception"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "How does the command line guess my application object?"
+also = "locate_app find_best_app ScriptInfo create_app FLASK_APP"
+answers = ["src/flask/cli.py#find_best_app", "src/flask/cli.py#locate_app"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "Keep request data available while sending chunked output"
+also = "stream_with_context generator request_context streaming"
+answers = ["src/flask/helpers.py#stream_with_context"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "Let a background thread still see the incoming request"
+also = "copy_current_request_context ctx copy thread"
+answers = ["src/flask/ctx.py#copy_current_request_context"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "Where do nested route groups get their prefixes combined?"
+also = "register_blueprint url_prefix BlueprintSetupState add_url_rule nested"
+answers = ["src/flask/sansio/blueprints.py#Blueprint.register"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "Block paths escaping the folder when serving user downloads"
+also = "send_from_directory safe_join send_file path traversal"
+answers = ["src/flask/helpers.py#send_from_directory"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "Where does incoming WSGI traffic first enter the framework?"
+also = "wsgi_app __call__ environ start_response full_dispatch_request"
+answers = ["src/flask/app.py#Flask.wsgi_app"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "Modify the logged-in cookie data from a test"
+also = "session_transaction test_client FlaskClient cookie"
+answers = ["src/flask/testing.py#FlaskClient.session_transaction"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "Turn a class into a callable route handler"
+also = "as_view View MethodView dispatch_request"
+answers = ["src/flask/views.py#View.as_view"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "Preserve tuples and datetimes when storing data in cookies"
+also = "TaggedJSONSerializer tag JSONTag itsdangerous serializer"
+answers = ["src/flask/json/tag.py#TaggedJSONSerializer"]
+
+[[question]]
+repository = "flask"
+split = "independent"
+ask = "Detect whether my code was installed into site-packages"
+also = "find_package auto_find_instance_path instance_path prefix"
+answers = ["src/flask/sansio/scaffold.py#find_package"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "pick up proxy settings from shell variables"
+also = "get_environment_proxies HTTP_PROXY NO_PROXY trust_env getproxies"
+answers = ["httpx/_utils.py#get_environment_proxies"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "strip credentials when a server redirects elsewhere"
+also = "_redirect_headers Authorization Cookie origin https_redirect"
+answers = ["httpx/_client.py#BaseClient._redirect_headers"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "decide if a redirected POST turns into GET"
+also = "_redirect_method see_other status_code 303 302"
+answers = ["httpx/_client.py#BaseClient._redirect_method"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "choose which proxy or connection handles an address"
+also = "_transport_for_url mounts URLPattern proxy"
+answers = ["httpx/_client.py#Client._transport_for_url", "httpx/_client.py#AsyncClient._transport_for_url"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "turn 4xx or 5xx replies into errors"
+also = "raise_for_status HTTPStatusError is_error"
+answers = ["httpx/_models.py#Response.raise_for_status"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "split a streamed body into newlines across chunks"
+also = "iter_lines LineDecoder aiter_lines buffer"
+answers = ["httpx/_decoders.py#LineDecoder"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "answer a server's hashed password challenge"
+also = "DigestAuth auth_flow nonce challenge www-authenticate"
+answers = ["httpx/_auth.py#DigestAuth.auth_flow", "httpx/_auth.py#DigestAuth._build_auth_header", "httpx/_auth.py#DigestAuth"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "load login details for a host from a file"
+also = "NetRCAuth netrc authenticator trust_env"
+answers = ["httpx/_auth.py#NetRCAuth", "httpx/_auth.py#NetRCAuth.auth_flow"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "configure certificate verification for HTTPS"
+also = "verify create_ssl_context SSLContext cert certifi"
+answers = ["httpx/_config.py#create_ssl_context"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "translate low-level network library failures into our exceptions"
+also = "map_httpcore_exceptions TransportError ConnectError ReadTimeout"
+answers = ["httpx/_transports/default.py#map_httpcore_exceptions"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "call a local WSGI app without network"
+also = "WSGITransport handle_request environ start_response"
+answers = ["httpx/_transports/wsgi.py#WSGITransport.handle_request", "httpx/_transports/wsgi.py#WSGITransport"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "compute upload size before sending files with fields"
+also = "MultipartStream get_content_length FileField DataField boundary"
+answers = ["httpx/_multipart.py#MultipartStream.get_content_length"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "collapse dot segments in a link's path"
+also = "normalize_path urlparse remove_dot_segments"
+answers = ["httpx/_urlparse.py#normalize_path"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "save cookies that the server sent back"
+also = "extract_cookies Cookies cookiejar Set-Cookie"
+answers = ["httpx/_models.py#Cookies.extract_cookies"]
+
+[[question]]
+repository = "httpx"
+split = "independent"
+ask = "combine a relative address with the configured root"
+also = "_merge_url base_url join raw_path"
+answers = ["httpx/_client.py#BaseClient._merge_url"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "How do we decide how many colours the terminal supports?"
+also = "_detect_color_system color_system COLORTERM TERM truecolor"
+answers = ["rich/console.py#Console._detect_color_system"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Is output going to a real interactive screen?"
+also = "is_terminal isatty force_terminal is_interactive TTY_COMPATIBLE"
+answers = ["rich/console.py#Console.is_terminal"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Convert RGB shades for terminals with limited palettes"
+also = "downgrade ColorSystem palette match EIGHT_BIT"
+answers = ["rich/color.py#Color.downgrade"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Turn escape sequences from program output into styled text"
+also = "AnsiDecoder from_ansi decode_line SGR"
+answers = ["rich/ansi.py#AnsiDecoder.decode_line", "rich/ansi.py#AnsiDecoder.decode", "rich/text.py#Text.from_ansi"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Where are square-bracket style tags interpreted?"
+also = "markup render Tag parse RE_TAGS"
+answers = ["rich/markup.py#render", "rich/markup.py#_parse"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Choose where long lines break between words"
+also = "divide_line wrap fold cells words"
+answers = ["rich/_wrap.py#divide_line", "rich/text.py#Text.wrap"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Shrink table columns when they overflow the screen"
+also = "_collapse_widths _calculate_column_widths ratio_reduce wrapable"
+answers = ["rich/table.py#Table._collapse_widths", "rich/table.py#Table._calculate_column_widths"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Share available space among flexible layout panes"
+also = "ratio_resolve Layout splitter minimum_size edges"
+answers = ["rich/_ratio.py#ratio_resolve"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Ask how narrow or wide an object can be"
+also = "Measurement __rich_measure__ minimum maximum measure_renderables"
+answers = ["rich/measure.py#Measurement.get"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Stray print calls while a live display is running"
+also = "redirect_stdout FileProxy Live redirect_stderr process_renderables"
+answers = ["rich/file_proxy.py#FileProxy.write", "rich/live.py#Live._enable_redirect_io"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Estimate how fast a task is progressing"
+also = "speed Progress Task time_remaining ProgressSample"
+answers = ["rich/progress.py#Task.speed"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Gather stack frames and local variables from an exception"
+also = "Traceback extract Frame show_locals Trace"
+answers = ["rich/traceback.py#Traceback.extract"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Walk a nested object into a printable tree"
+also = "pretty traverse Node pretty_repr max_depth"
+answers = ["rich/pretty.py#traverse"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Keep asking until the user types something valid"
+also = "Prompt ask process_response InvalidResponse check_choice"
+answers = ["rich/prompt.py#PromptBase.__call__"]
+
+[[question]]
+repository = "rich"
+split = "independent"
+ask = "Work out the programming language of a source file"
+also = "guess_lexer Syntax from_path pygments lexer"
+answers = ["rich/syntax.py#Syntax.guess_lexer"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "stop a hung child server and its offspring"
+also = "terminate_process_tree stdio_client killpg job_object shutdown"
+answers = ["mcp/client/stdio.py#_stop_server_process", "mcp/client/stdio.py#_terminate_process_tree"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "pick up a dropped response stream where it stopped"
+also = "resumption_token Last-Event-ID reconnect sse streamable_http"
+answers = ["mcp/client/streamable_http.py#StreamableHTTPTransport._handle_reconnection"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "resend missed messages to a returning HTTP client"
+also = "EventStore replay_events_after Last-Event-ID store_event resumability"
+answers = ["mcp/server/streamable_http.py#StreamableHTTPServerTransport._replay_events"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "keep stray print output from corrupting the protocol pipe"
+also = "stdio_server stdout redirect dup stderr wrapper"
+answers = ["mcp/server/stdio.py#_claim_fd"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "encrypt the blob that round-trips through the client"
+also = "request_state seal AESGCM codec encrypt"
+answers = ["mcp/server/request_state.py#AESGCMRequestStateCodec", "mcp/server/request_state.py#RequestStateBoundary._seal"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "turn a Python signature into a validation schema"
+also = "func_metadata ArgModelBase pydantic create_model inputSchema"
+answers = ["mcp/server/mcpserver/utilities/func_metadata.py#func_metadata"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "pull variables out of a concrete resource address"
+also = "ResourceTemplate matches uri_template extract params"
+answers = ["mcp/shared/uri_template.py#UriTemplate.match"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "decide which protocol generation an incoming connection speaks"
+also = "protocol_version classify inbound headers initialize modern legacy"
+answers = ["mcp/server/runner.py#serve_dual_era_loop", "mcp/server/runner.py#_replay_from_opening_request"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "merge tools from several servers, rejecting name clashes"
+also = "ClientSessionGroup aggregate_components connect_to_server duplicate"
+answers = ["mcp/client/session_group.py#ClientSessionGroup._aggregate_components"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "swap a login code for access tokens at the server"
+also = "exchange_authorization_code TokenHandler grant_type code_verifier PKCE"
+answers = ["mcp/server/auth/handlers/token.py#TokenHandler.handle"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "check the server's reply matches its declared output shape"
+also = "validate_tool_result outputSchema structuredContent jsonschema"
+answers = ["mcp/client/session.py#ClientSession.validate_tool_result"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "drop stale cached listings when the server announces changes"
+also = "cache invalidate list_changed notification ResponseCache evict"
+answers = ["mcp/client/caching.py#ClientResponseCache.evict_for_notification", "mcp/client/client.py#_evicting_message_handler"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "stop someone registering too many HTTP sessions"
+also = "max_sessions StreamableHTTPSessionManager session limit per principal"
+answers = ["mcp/server/streamable_http_manager.py#StreamableHTTPSessionManager._admit_session"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "send a request and wait, giving up on timeout"
+also = "send_request read_timeout_seconds fail_after response_stream cancel"
+answers = ["mcp/shared/jsonrpc_dispatcher.py#JSONRPCDispatcher.send_raw_request"]
+
+[[question]]
+repository = "mcp-sdk"
+split = "independent"
+ask = "ask the human to fill in a form mid-task"
+also = "elicit elicitation create_message requestedSchema ctx"
+answers = ["mcp/server/elicitation.py#elicit_with_validation", "mcp/server/session.py#ServerSession.elicit_form", "mcp/server/mcpserver/context.py#Context.elicit"]

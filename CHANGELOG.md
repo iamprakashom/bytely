@@ -15,6 +15,9 @@ The first public release, planned as the 0.1.0a1 alpha on PyPI.
 - Serves MCP through the official Python SDK, which adds the 2026-07-28
   protocol. The server answers other requests while a tool runs, and marks
   every tool read-only.
+- Asks agents for other words the code may use (`also` in `bytely_find_code`,
+  `--also` in `ask`), because the search only matches words, and ranks a method
+  above the class it is in.
 - Names the class a method belongs to in `ask`, `callers`, and `grep` answers.
 - Cuts MCP replies longer than 32,000 characters.
 - Alpha status means platform and language coverage remain deliberately scoped;
