@@ -51,6 +51,15 @@
   {
     "diff": [
       "edge-extra",
+      "pkg/cli.py#main",
+      "pkg/models.py#build_widget",
+      "calls"
+    ],
+    "reason": "PYTHON_IMPORT_RESOLUTION"
+  },
+  {
+    "diff": [
+      "edge-extra",
       "pkg/helpers.py",
       "pkg/helpers.py#MAX_ITEMS",
       "contains"
@@ -83,6 +92,15 @@
       "imports"
     ],
     "reason": "PYTHON_IMPORT_RESOLUTION"
+  },
+  {
+    "diff": [
+      "edge-extra",
+      "pkg/models.py#build_widget",
+      "pkg/models.py#Widget.make",
+      "calls"
+    ],
+    "reason": "CLASS_NAME_CALLS"
   },
   {
     "diff": [

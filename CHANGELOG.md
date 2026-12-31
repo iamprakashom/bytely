@@ -19,5 +19,8 @@ The first public release, planned as the 0.1.0a1 alpha on PyPI.
 - Cuts MCP replies longer than 32,000 characters.
 - Alpha status means platform and language coverage remain deliberately scoped;
   see the README for the current support matrix.
+- Follows Python calls through `from package import module`, through attributes
+  with a known type (`self.store.save()`), on a class by name (`Store.load()`),
+  and through generic types.
 - Estimates tokens saved against the `grep` output and reads a plain search
   needs, instead of against reading every matching file whole.

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, TypeVar
 
-from bytely.graph.extract import language_of
+from bytely.graph.extract import UNKNOWN_TYPE, language_of
 from bytely.graph.types import Confidence, EdgeV1, NodeV1
 
 if TYPE_CHECKING:
@@ -252,6 +252,66 @@ def resolve_edges(
         and parent.kind in {"function", "method"}
     }
 
+    def python_submodules(raw: RawEdge, package_files: list[str]) -> list[str]:
+        """The module `from package import name` binds, if it is one.
+
+        A name the package itself defines wins, as it does in Python.
+        """
+        if (
+            not raw.specifier
+            or not raw.name
+            or raw.imported_name in (None, "*")
+            or not raw.file.endswith((".py", ".pyi"))
+        ):
+            return []
+        if any(
+            (path, raw.imported_name) in name_idx.by_path_name
+            for path in package_files
+        ):
+            return []
+        dot = "" if raw.specifier.endswith(".") else "."
+        return resolve_import(
+            raw.file, f"{raw.specifier}{dot}{raw.imported_name}"
+        )
+
+    def class_methods(raw: RawEdge, source_node: NodeV1) -> list[NodeV1]:
+        """What `Store.load()` calls in Python, when `Store` is a known class.
+
+        The class has to be in the same file or imported there: a matching
+        name elsewhere is not enough.
+        """
+        if (
+            raw.recv_type == UNKNOWN_TYPE  # a local variable, not the class
+            or not raw.specifier
+            or not raw.name
+            or not raw.file.endswith((".py", ".pyi"))
+        ):
+            return []
+        bound = [
+            target
+            for target in _visible_bindings(
+                imported_symbols.get((source_node.path, raw.specifier), []),
+                raw.source,
+                parent_of,
+            )
+            if target.kind == "class"
+        ] or [
+            target
+            for target in name_idx.by_path_name.get(
+                (source_node.path, raw.specifier), []
+            )
+            if target.kind == "class" and visible_from(target, raw.source)
+        ]
+        if len(bound) != 1:
+            return []
+        direct = methods_of.get((bound[0].id, raw.name), [])
+        if direct:
+            return [max(direct, key=_start_line)]
+        inherited = _inherited_method(
+            bound[0].id, raw.name, class_parents, methods_of
+        )
+        return [inherited] if inherited is not None else []
+
     def visible_from(target: NodeV1, source_id: str) -> bool:
         """Whether a call inside `source_id` can see `target` by bare name."""
         if target.id not in function_scoped:
@@ -284,6 +344,11 @@ def resolve_edges(
         if not raw.specifier:
             continue
         target_paths = resolve_import(raw.file, raw.specifier)
+        submodules = python_submodules(raw, target_paths)
+        if raw.name and submodules:
+            imported_modules.setdefault((raw.file, raw.name), []).extend(
+                (raw.scope_id, path) for path in submodules
+            )
         if not target_paths and not raw.file.endswith(".rs"):
             # Unresolved (external package, stdlib, or a path outside the tree):
             # keep the edge to the raw specifier, as in the reference
@@ -297,6 +362,7 @@ def resolve_edges(
             )
         if (
             not target_paths
+            and not submodules
             and raw.name
             and _binds_unindexed_module(raw.file, raw.specifier, tree_names)
         ):
@@ -563,6 +629,8 @@ def resolve_edges(
                         if target.kind in NAME_BINDABLE_KINDS
                         and target.id not in function_scoped
                     ]
+                    if not module_paths and source_node is not None:
+                        targets = class_methods(raw, source_node)
                     if len(targets) == 1:
                         append_edge(
                             EdgeV1(

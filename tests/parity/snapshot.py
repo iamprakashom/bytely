@@ -55,6 +55,11 @@ REASONS: dict[str, str] = {
         "implementation falls back to a unique-name match (`inferred`) or "
         "finds none (aliased imports). Finding P6."
     ),
+    "CLASS_NAME_CALLS": (
+        "Bytely resolves `Widget.make()` in Python to the method, when "
+        "`Widget` is a class in the same file or imported there; the "
+        "reference implementation leaves it unresolved."
+    ),
     "NESTED_SCOPE": (
         "Bytely binds definitions nested in a function only from inside that "
         "function; the reference implementation binds them from anywhere in "
