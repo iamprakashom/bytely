@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import gc
 import hashlib
 import importlib.util
 import json
@@ -46,7 +47,7 @@ from bytely.util.paths import rel_posix
 from bytely.util.phases import PhaseTimer
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Iterator
 
     from bytely.ai.crux import CruxSummarizer
 
@@ -177,6 +178,22 @@ def _outputs_stamp(
     return "|".join(parts)
 
 
+@contextlib.contextmanager
+def _garbage_collection_paused() -> Iterator[None]:
+    """Skip the cyclic garbage collector while a graph is built.
+
+    A build keeps nearly everything it creates, so each collection walks the
+    whole graph so far and frees nothing: over 10% of the time on Django.
+    """
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if was_enabled:
+            gc.enable()
+
+
 def build_graph(
     root: str,
     context_dir: str | None = None,
@@ -203,7 +220,13 @@ def build_graph(
             f"Repository directory does not exist: {root_path}"
         )
     ctx_dir = context_dir if context_dir else str(root_path / "bytely")
-    with build_lock(ctx_dir):
+    # Summaries wait on a model for minutes, so only a plain build pauses it.
+    pause = (
+        _garbage_collection_paused()
+        if deep is None
+        else contextlib.nullcontext()
+    )
+    with build_lock(ctx_dir), pause:
         return _build_graph(
             root_path,
             ctx_dir,
@@ -281,6 +304,7 @@ def _build_graph(
     # 2. Extract nodes & raw edges from each file
     nodes: list[NodeV1] = []
     raw_edges: list[RawEdge] = []
+    facts: dict[str, str] = {}
     cached_paths: set[str] = set()
     cache_hits = 0
     cache_misses = 0
@@ -305,6 +329,7 @@ def _build_graph(
                 cache_hits += 1
                 nodes.extend(res.nodes)
                 raw_edges.extend(res.raw_edges)
+                facts.update(res.facts)
                 continue
         try:
             # Decode the raw bytes: read_text's universal newlines would turn
@@ -337,11 +362,12 @@ def _build_graph(
             cache_hits += 1
         nodes.extend(res.nodes)
         raw_edges.extend(res.raw_edges)
+        facts.update(res.facts)
 
     timer.mark("extract")
 
     # 3. Resolve cross-file edges
-    edges = resolve_edges(nodes, raw_edges)
+    edges = resolve_edges(nodes, raw_edges, facts)
     timer.mark("resolve")
 
     # 4. Construct GraphV1 and save

@@ -23,6 +23,17 @@
   },
   {
     "diff": [
+      "edge-confidence",
+      "pkg/star.py#run",
+      "pkg/helpers.py#greet",
+      "calls",
+      "inferred",
+      "extracted"
+    ],
+    "reason": "PYTHON_IMPORT_RESOLUTION"
+  },
+  {
+    "diff": [
       "edge-extra",
       "pkg/cli.py",
       "pkg/__init__.py",

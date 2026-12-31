@@ -31,6 +31,7 @@ EXTRACTOR_MODULES = (
     "bytely.graph.extract",
     "bytely.graph.generic",
     "bytely.graph.container",
+    "bytely.graph.python_scope",
     "bytely.graph.types",
     "bytely.util.id",
     __name__,
@@ -144,6 +145,7 @@ class ExtractionCache:
             return ExtractResult(
                 nodes=[NodeV1.from_dict(node) for node in entry["nodes"]],
                 raw_edges=[RawEdge(**edge) for edge in entry["raw_edges"]],
+                facts=dict(entry["facts"]),
             )
         except (KeyError, TypeError, ValueError):
             self.entries.pop(path, None)
@@ -195,6 +197,7 @@ class ExtractionCache:
             "source_hash": source_hash,
             "nodes": [node.to_dict() for node in result.nodes],
             "raw_edges": [_edge_dict(edge) for edge in result.raw_edges],
+            "facts": dict(result.facts),
         }
         if stat is not None:
             entry["stat"] = list(stat)

@@ -17,6 +17,7 @@ from typing import Literal
 
 import tree_sitter
 
+from bytely.graph import python_scope
 from bytely.graph.container import is_container_config_file
 from bytely.graph.generic import FUNCTION_VALUE_TYPES, generic_declarations
 from bytely.graph.types import Kind, NodeV1, Relation
@@ -152,6 +153,9 @@ class RawEdge:
     # For an import binding: the definition the import statement sits in
     # (None at file level). A function-local import binds only inside it.
     scope_id: str | None = None
+    # For a Python call: what is called, as `bytely.graph.python_scope`
+    # writes it down.
+    callee: str | None = None
 
 
 @dataclass(slots=True)
@@ -160,6 +164,9 @@ class ExtractResult:
 
     nodes: list[NodeV1]
     raw_edges: list[RawEdge]
+    # What Python variables, attributes, and return values are; the keys are
+    # those of `bytely.graph.python_types.PythonTypes.facts`.
+    facts: dict[str, str] = field(default_factory=dict)
 
 
 GRAMMAR_LOADERS: dict[Language, tuple[str, str]] = {
@@ -799,9 +806,10 @@ class _WalkCtx:
     import_scope: str | None = None
     # Local variable → type name, where the function's own code says so
     # (`formatter: HelpFormatter`, `x = Foo()`, `let c = Cache::new()`). A
-    # member call on such a variable is resolved against that type. Attributes
-    # of the enclosing Python class are here too, under `self.name`.
+    # member call on such a variable is resolved against that type.
     receiver_types: dict[str, str] = field(default_factory=dict)
+    # The same for Python, which keeps more than a type name.
+    python_scope: python_scope.Scope | None = None
 
 
 # Scopes whose locals are their own: a receiver scan stops at them.
@@ -898,12 +906,6 @@ def _constructed_type(
     def text(node: tree_sitter.Node) -> str:
         return source_bytes[node.start_byte : node.end_byte].decode("utf-8")
 
-    if lang == "python" and value.type == "call":
-        callee = value.child_by_field_name("function")
-        if callee is not None and callee.type in ("identifier", "attribute"):
-            name = text(callee).rsplit(".", 1)[-1]
-            # Classes are capitalized by convention; `load()` is not a type.
-            return name if name[:1].isupper() else None
     if lang == "rust":
         if value.type == "struct_expression":
             name_node = value.child_by_field_name("name")
@@ -927,18 +929,6 @@ def _constructed_type(
 # Where a syntax node binds names, per language: node type -> the fields
 # holding the bound pattern. `None` means the node itself is the pattern.
 _BINDING_SITES: dict[str, dict[str, tuple[str | None, ...]]] = {
-    "python": {
-        "assignment": ("left",),
-        "augmented_assignment": ("left",),
-        "for_statement": ("left",),
-        "for_in_clause": ("left",),
-        "named_expression": ("name",),
-        "as_pattern_target": (None,),
-        "global_statement": (None,),
-        "nonlocal_statement": (None,),
-        "case_pattern": (None,),
-        "aliased_import": ("alias",),
-    },
     "rust": {
         "let_declaration": ("pattern",),
         "for_expression": ("pattern",),
@@ -959,7 +949,6 @@ _BINDING_SITES["tsx"] = _BINDING_SITES["typescript"]
 # The forms that can give a plain name a type, per language: node type ->
 # (target field, annotation field, value field).
 _TYPED_BINDINGS: dict[str, tuple[str, str, str, str]] = {
-    "python": ("assignment", "left", "type", "right"),
     "rust": ("let_declaration", "pattern", "type", "value"),
     "typescript": ("variable_declarator", "name", "type", "value"),
     "tsx": ("variable_declarator", "name", "type", "value"),
@@ -1017,14 +1006,47 @@ def _pattern_names(node: tree_sitter.Node, source_bytes: bytes) -> list[str]:
     return names
 
 
+def _python_local_callee(
+    scope: python_scope.Scope | None, name: str
+) -> str | None:
+    """What a local variable that is called holds; None if it is not local."""
+    if scope is None:
+        return None
+    values = scope.name(name)
+    return None if values == (name,) else python_scope.written(values)
+
+
+def _python_receiver(scope: python_scope.Scope, name: str) -> str | None:
+    """The class name a Python receiver has, by its annotation or constructor.
+
+    `UNKNOWN_TYPE` for a local variable that does not say, and None for a name
+    that is not local.
+    """
+    values = scope.name(name)
+    if values == (name,):
+        return None
+    names = set()
+    for text in values:
+        constructed = re.fullmatch(r"(?:.* \.)?(\w+) \(\)", text)
+        if constructed:
+            found: str | None = constructed.group(1)
+            # Classes are capitalized by convention; `load()` is not a type.
+            if not constructed.group(1)[:1].isupper():
+                found = None
+        elif text.startswith("@") and " " not in text:
+            found = _annotation_type(text[1:], "python")
+        else:
+            found = None
+        names.add(found or UNKNOWN_TYPE)
+    return names.pop() if len(names) == 1 else UNKNOWN_TYPE
+
+
 def _receiver_types(
     function: tree_sitter.Node,
     lang: Language,
     source_bytes: bytes,
     inherited: dict[str, str],
     owner_name: str | None,
-    *,
-    is_method: bool = False,
 ) -> dict[str, str]:
     """Variable types a function establishes, on top of its closure's.
 
@@ -1062,8 +1084,6 @@ def _receiver_types(
             return False
         if annotation is not None:
             type_name = _annotation_type(text(annotation), lang)
-        elif value is not None and value.type == "attribute":
-            type_name = inherited.get(text(value))  # `cache = self._cache`
         elif value is not None:
             type_name = _constructed_type(value, lang, source_bytes)
         else:
@@ -1076,29 +1096,16 @@ def _receiver_types(
     if single is not None:
         bind_pattern(single)  # `c => …`: one parameter, no parentheses
     for parameter in parameters.named_children if parameters else ():
-        if lang == "python" and parameter.type in (
-            "typed_parameter",
-            "typed_default_parameter",
-        ):
-            name_node = parameter.child_by_field_name("name") or next(
-                (
-                    child
-                    for child in parameter.named_children
-                    if child.type == "identifier"
-                ),
-                None,
-            )
-            if bind_typed(
-                name_node, parameter.child_by_field_name("type"), None
-            ):
-                continue
-        elif lang == "rust" and parameter.type == "parameter":
-            if bind_typed(
+        if (
+            lang == "rust"
+            and parameter.type == "parameter"
+            and bind_typed(
                 parameter.child_by_field_name("pattern"),
                 parameter.child_by_field_name("type"),
                 None,
-            ):
-                continue
+            )
+        ):
+            continue
         bind_pattern(parameter)
 
     sites = _BINDING_SITES.get(lang, {})
@@ -1131,135 +1138,9 @@ def _receiver_types(
                 bind_pattern(target)
 
     types = dict(inherited)
-    if "self" in found and not is_method:
-        types = _without_attributes(types)  # some other object's `self`
     for name, kinds in found.items():
         only = next(iter(kinds)) if len(kinds) == 1 else None
         types[name] = only or UNKNOWN_TYPE
-    return types
-
-
-def _without_attributes(types: dict[str, str]) -> dict[str, str]:
-    return {
-        name: type_name
-        for name, type_name in types.items()
-        if not name.startswith("self.")
-    }
-
-
-def _self_attributes(node: tree_sitter.Node, source_bytes: bytes) -> list[str]:
-    """The `self.x` targets in a binding pattern, as written."""
-    if node.type == "attribute":
-        written = source_bytes[node.start_byte : node.end_byte].decode("utf-8")
-        return [written] if re.fullmatch(r"self\.\w+", written) else []
-    return [
-        name
-        for child in node.named_children
-        for name in _self_attributes(child, source_bytes)
-    ]
-
-
-# A class needs its attribute types only if it calls a method on one, or copies
-# one to a local (`self.x.save()`, `x = self.x`). And only a method that could
-# assign to one is worth walking; the pattern allows more than assignments.
-_USES_ATTRIBUTE = re.compile(
-    rb"\bself\s*\.\s*\w+\s*\.\s*\w+\s*\(|=\s*self\s*\.\s*\w+\s*?(?:[\n;#]|$)"
-)
-_MAY_ASSIGN_ATTRIBUTE = re.compile(
-    rb"\bself\.\w+\s*(?:[:,)\]=]|[^\w\s.(\[]{1,3}=|in\b)"
-)
-
-
-def _attribute_types(
-    class_node: tree_sitter.Node, source_bytes: bytes
-) -> dict[str, str]:
-    """`self.x` → type name, for the attributes a Python class gives a type.
-
-    An annotation (in the class body, or on an assignment to `self.x`)
-    decides. Without one, every assignment has to give the same type, from a
-    constructor call or a typed parameter; `None` is a placeholder and does
-    not count. As for local variables, being unsure loses an edge, and
-    guessing would create a wrong one.
-    """
-    declared: dict[str, set[str | None]] = {}
-    assigned: dict[str, set[str | None]] = {}
-
-    def text(node: tree_sitter.Node) -> str:
-        return source_bytes[node.start_byte : node.end_byte].decode("utf-8")
-
-    def record(
-        name: str, assignment: tree_sitter.Node, local_types: dict[str, str]
-    ) -> None:
-        annotation = assignment.child_by_field_name("type")
-        value = assignment.child_by_field_name("right")
-        if annotation is not None:
-            declared.setdefault(name, set()).add(
-                _annotation_type(text(annotation), "python")
-            )
-        elif value is not None and value.type == "identifier":
-            assigned.setdefault(name, set()).add(
-                local_types.get(text(value)) or None
-            )
-        elif value is not None and value.type != "none":
-            assigned.setdefault(name, set()).add(
-                _constructed_type(value, "python", source_bytes)
-            )
-
-    body = class_node.child_by_field_name("body")
-    if body is None or not _USES_ATTRIBUTE.search(
-        source_bytes, body.start_byte, body.end_byte
-    ):
-        return {}
-    for statement in body.named_children:
-        member = statement
-        if (
-            statement.type == "expression_statement"
-            and statement.named_children
-        ):
-            member = statement.named_children[0]
-        elif statement.type == "decorated_definition":
-            member = statement.child_by_field_name("definition") or statement
-        if member.type == "assignment":
-            target = member.child_by_field_name("left")
-            if target is not None and target.type == "identifier":
-                record(f"self.{text(target)}", member, {})
-        if (
-            member.type != "function_definition"
-            or not _MAY_ASSIGN_ATTRIBUTE.search(
-                source_bytes, member.start_byte, member.end_byte
-            )
-        ):
-            continue
-        local_types = _receiver_types(member, "python", source_bytes, {}, None)
-        pending = [(child, local_types) for child in member.named_children]
-        while pending:
-            node, known = pending.pop()
-            if node.type == "class_definition":
-                continue
-            if node.type in _FUNCTION_NODE_TYPES:
-                known = {}  # its own parameters and locals; not worked out
-            pending.extend((child, known) for child in node.named_children)
-            fields = _BINDING_SITES["python"].get(node.type, ())
-            for field_name in fields:
-                for target in (
-                    [node]
-                    if field_name is None
-                    else node.children_by_field_name(field_name)
-                ):
-                    names = _self_attributes(target, source_bytes)
-                    if node.type == "assignment" and target.type == "attribute":
-                        for name in names:
-                            record(name, node, known)
-                    else:
-                        for name in names:
-                            assigned.setdefault(name, set()).add(None)
-
-    types: dict[str, str] = {}
-    for name in declared.keys() | assigned.keys():
-        kinds = declared.get(name) or assigned[name]
-        only = next(iter(kinds)) if len(kinds) == 1 else None
-        if only is not None:
-            types[name] = only
     return types
 
 
@@ -1435,6 +1316,7 @@ def extract_file(path: str, source: str) -> ExtractResult:
 
     nodes: list[NodeV1] = []
     edges: list[RawEdge] = []
+    facts: dict[str, str] = {}
     node_ids: set[str] = set()
     generic_nodes: dict[tuple[int, int, str], NodeV1] = {}
 
@@ -1512,6 +1394,29 @@ def extract_file(path: str, source: str) -> ExtractResult:
     kinds = KINDS_BY_LANG[lang]
     call_types = CALL_TYPES[lang]
 
+    # Scopes are asked for twice: by the class around a method, and by the
+    # method itself.
+    scopes: dict[int, python_scope.Scope] = {}
+
+    def scope_of(
+        node: tree_sitter.Node, parent: python_scope.Scope
+    ) -> python_scope.Scope:
+        if node.id not in scopes:
+            scopes[node.id] = python_scope.Scope(node, parent)
+        return scopes[node.id]
+
+    def class_attributes(
+        node: tree_sitter.Node, class_scope: python_scope.Scope
+    ) -> dict[str, str]:
+        return python_scope.attributes(
+            node,
+            lambda member: (
+                class_scope
+                if member.id == node.id
+                else scope_of(member, class_scope)
+            ),
+        )
+
     def walk(node: tree_sitter.Node, ctx: _WalkCtx) -> None:
         pending: list[tuple[tree_sitter.Node, _WalkCtx]] = [(node, ctx)]
         while pending:
@@ -1555,6 +1460,10 @@ def extract_file(path: str, source: str) -> ExtractResult:
                             relation="imports",
                             file=path,
                             specifier=import_specifier,
+                            is_wildcard=any(
+                                child.type == "wildcard_import"
+                                for child in node.named_children
+                            ),
                         )
                     )
                     for local_name, imported_name in _imported_symbols(
@@ -1657,6 +1566,7 @@ def extract_file(path: str, source: str) -> ExtractResult:
                         if generic_node.kind == "function"
                         else ctx.import_scope
                     ),
+                    python_scope=ctx.python_scope,
                 )
                 pending.extend(
                     (child, generic_ctx) for child in reversed(node.children)
@@ -1812,6 +1722,21 @@ def extract_file(path: str, source: str) -> ExtractResult:
                             )
                         )
 
+                    child_scope = None
+                    if ctx.python_scope is not None:
+                        child_scope = scope_of(node, ctx.python_scope)
+                        if kind == "class":
+                            facts.update(
+                                (f"{node_id}:{attribute}", value)
+                                for attribute, value in class_attributes(
+                                    node, child_scope
+                                ).items()
+                            )
+                        elif returns := python_scope.returned(
+                            node, child_scope
+                        ):
+                            facts[f"{node_id}()"] = returns
+
                     child_ctx = _WalkCtx(
                         parent_id=node_id,
                         owner_name=(
@@ -1833,16 +1758,12 @@ def extract_file(path: str, source: str) -> ExtractResult:
                                 source_bytes,
                                 ctx.receiver_types,
                                 ctx.owner_name,
-                                is_method=kind == "method",
                             )
                             if kind in ("function", "method")
-                            else {
-                                **_without_attributes(ctx.receiver_types),
-                                **_attribute_types(node, source_bytes),
-                            }
-                            if lang == "python" and kind == "class"
+                            and lang != "python"
                             else ctx.receiver_types
                         ),
+                        python_scope=child_scope,
                     )
                     pending.extend(
                         (child, child_ctx) for child in reversed(node.children)
@@ -1877,10 +1798,24 @@ def extract_file(path: str, source: str) -> ExtractResult:
                                     name=prop_name,
                                     via_member=True,
                                     specifier=obj_name,
+                                    callee=(
+                                        python_scope.written(
+                                            ctx.python_scope.expression(
+                                                func_node
+                                            )
+                                        )
+                                        or None
+                                        if ctx.python_scope
+                                        else None
+                                    ),
                                     recv_type=(
-                                        ctx.receiver_types.get(obj_name)
-                                        if obj.type
-                                        in ("identifier", "attribute")
+                                        _python_receiver(
+                                            ctx.python_scope, obj_name
+                                        )
+                                        if ctx.python_scope
+                                        and obj.type == "identifier"
+                                        else ctx.receiver_types.get(obj_name)
+                                        if obj.type == "identifier"
                                         else None
                                     ),
                                 )
@@ -1927,6 +1862,9 @@ def extract_file(path: str, source: str) -> ExtractResult:
                                 file=path,
                                 name=name,
                                 via_member=False,
+                                callee=_python_local_callee(
+                                    ctx.python_scope, name
+                                ),
                             )
                         )
 
@@ -1935,6 +1873,15 @@ def extract_file(path: str, source: str) -> ExtractResult:
     file_node = _file_node(path, source, "")
     node_ids.add(file_node.id)
     nodes.insert(0, file_node)
-    walk(tree.root_node, _WalkCtx(parent_id=path))
+    module_scope = None
+    if lang == "python":
+        module_scope = python_scope.Scope(tree.root_node)
+        facts.update(
+            (f"{path}:{name}", value)
+            for name, value in python_scope.module_variables(
+                module_scope
+            ).items()
+        )
+    walk(tree.root_node, _WalkCtx(parent_id=path, python_scope=module_scope))
     file_node.body = file_residual(source, nodes[1:])
-    return ExtractResult(nodes=nodes, raw_edges=edges)
+    return ExtractResult(nodes=nodes, raw_edges=edges, facts=facts)

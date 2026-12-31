@@ -49,7 +49,10 @@ the same way on Windows, macOS, and Linux.
    through base classes, and through variables whose type the code states: an
    annotated parameter (`formatter: HelpFormatter`, `c: &Cache`) or a local
    built by a constructor (`x = Foo()`, `let c = Cache::new()`,
-   `const v = new View()`). Scope is respected: a function defined inside
+   `const v = new View()`). In Python they are also followed from file to
+   file: through what a function returns, attributes and properties,
+   `super()`, `with` and `for`, and names a package re-exports
+   (`open_store().items["a"].ship()`). Scope is respected: a function defined inside
    another is visible only there, an import inside a function binds only
    inside it, and a bare call such as `open()` never resolves to some class's
    `open` method. A call resolved only by a unique name match elsewhere in the
@@ -333,6 +336,8 @@ src/bytely/
     build.py              Build pipeline: walk, extract, resolve, write
     extract.py            Tree-sitter extraction (nodes and raw edges)
     generic.py            Top-level constant/variable declarations
+    python_scope.py       What a Python file says about types
+    python_types.py       Follows those types from file to file
     resolve.py            Import, call, and inheritance resolution
     extract_cache.py      Content-hash extraction cache
     enrich.py             Carries meaning over by body hash; runs the crux pass
@@ -439,9 +444,10 @@ that build and query pinned Click, Express, and ripgrep checkouts.
 
 1. Finish the language verification gate: Linux and macOS evidence.
 2. Concept nodes in `ask` and MCP results, and a concept-drift report.
-3. Performance on large repositories: a faster refresh, a prebuilt search
-   index for `ask`, and calls through variables whose type the code never
-   states.
+3. Performance on large repositories: a faster refresh and a prebuilt search
+   index for `ask`.
+4. Calls through variables whose type the code never states, and following
+   types across files in JavaScript and Rust, as Python does.
 
 
 ## License

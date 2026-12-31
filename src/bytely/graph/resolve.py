@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import posixpath
+import sys
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, TypeVar
 
-from bytely.graph.extract import UNKNOWN_TYPE, language_of
+from bytely.graph.extract import language_of
+from bytely.graph.python_types import STAR, PythonTypes
 from bytely.graph.types import Confidence, EdgeV1, NodeV1
 
 if TYPE_CHECKING:
@@ -167,9 +169,14 @@ def build_indices(nodes: Iterable[NodeV1]) -> tuple[NameIdx, MethodIdx]:
 
 
 def resolve_edges(
-    nodes: list[NodeV1], raw_edges: list[RawEdge]
+    nodes: list[NodeV1],
+    raw_edges: list[RawEdge],
+    facts: dict[str, str] | None = None,
 ) -> list[EdgeV1]:
-    """Resolve raw references and deduplicate the resulting edges."""
+    """Resolve raw references and deduplicate the resulting edges.
+
+    `facts` is what the Python files say about types, from extraction.
+    """
     name_idx, method_idx = build_indices(nodes)
     edges: list[EdgeV1] = []
     edge_keys: set[tuple[str, str, str]] = set()
@@ -274,43 +281,35 @@ def resolve_edges(
             raw.file, f"{raw.specifier}{dot}{raw.imported_name}"
         )
 
-    def class_methods(raw: RawEdge, source_node: NodeV1) -> list[NodeV1]:
-        """What `Store.load()` calls in Python, when `Store` is a known class.
+    # What Python imports bind, for `PythonTypes`.
+    python_imports: dict[
+        tuple[str, str], list[tuple[str | None, str, str]]
+    ] = {}
 
-        The class has to be in the same file or imported there: a matching
-        name elsewhere is not enough.
-        """
-        if (
-            raw.recv_type == UNKNOWN_TYPE  # a local variable, not the class
-            or not raw.specifier
-            or not raw.name
-            or not raw.file.endswith((".py", ".pyi"))
-        ):
-            return []
+    def record_python_import(
+        raw: RawEdge, target_paths: list[str], submodules: list[str]
+    ) -> None:
+        # `from x import *` names nothing; the modules are kept under `*`.
+        name = raw.name or STAR
+        if raw.name is None and not raw.is_wildcard:
+            return
         bound = [
-            target
-            for target in _visible_bindings(
-                imported_symbols.get((source_node.path, raw.specifier), []),
-                raw.source,
-                parent_of,
-            )
-            if target.kind == "class"
-        ] or [
-            target
-            for target in name_idx.by_path_name.get(
-                (source_node.path, raw.specifier), []
-            )
-            if target.kind == "class" and visible_from(target, raw.source)
-        ]
-        if len(bound) != 1:
-            return []
-        direct = methods_of.get((bound[0].id, raw.name), [])
-        if direct:
-            return [max(direct, key=_start_line)]
-        inherited = _inherited_method(
-            bound[0].id, raw.name, class_parents, methods_of
-        )
-        return [inherited] if inherited is not None else []
+            (raw.scope_id, path, raw.imported_name or STAR)
+            for path in ([] if submodules else target_paths)
+        ] + [(raw.scope_id, path, STAR) for path in submodules]
+        if bound:
+            python_imports.setdefault((raw.file, name), []).extend(bound)
+
+    def python_submodule(package_file: str, name: str) -> str | None:
+        """The file of `package.name`, from the package's `__init__`."""
+        directory, _, filename = package_file.rpartition("/")
+        if not filename.startswith("__init__."):
+            return None
+        base = f"{directory}/{name}" if directory else name
+        for path in (f"{base}.py", f"{base}/__init__.py", f"{base}.pyi"):
+            if path in file_paths:
+                return path
+        return None
 
     def visible_from(target: NodeV1, source_id: str) -> bool:
         """Whether a call inside `source_id` can see `target` by bare name."""
@@ -345,6 +344,8 @@ def resolve_edges(
             continue
         target_paths = resolve_import(raw.file, raw.specifier)
         submodules = python_submodules(raw, target_paths)
+        if raw.file.endswith((".py", ".pyi")):
+            record_python_import(raw, target_paths, submodules)
         if raw.name and submodules:
             imported_modules.setdefault((raw.file, raw.name), []).extend(
                 (raw.scope_id, path) for path in submodules
@@ -483,6 +484,18 @@ def resolve_edges(
                 )
             )
 
+    python_types = PythonTypes(
+        nodes=name_idx.by_id,
+        by_path_name=name_idx.by_path_name,
+        methods_of=methods_of,
+        parent_of=parent_of,
+        function_scoped=function_scoped,
+        class_parents=class_parents,
+        facts=facts or {},
+        imports=python_imports,
+        submodule=python_submodule,
+    )
+
     for raw in raw_edges:
         if raw.relation == "contains" and raw.target_id:
             append_edge(
@@ -499,6 +512,29 @@ def resolve_edges(
             continue  # resolved in the heritage pass above
 
         if raw.relation == "calls" and raw.name:
+            if raw.callee is not None:
+                callee = python_types.callee(raw.callee, raw.source)
+                if callee is not None:
+                    append_edge(
+                        EdgeV1(
+                            source=raw.source,
+                            target=callee.id,
+                            relation="calls",
+                            # As for other languages, a method inherited
+                            # from another file is marked as inferred.
+                            confidence=(
+                                "inferred"
+                                if raw.specifier == "self"
+                                and callee.path != raw.file
+                                else "extracted"
+                            ),
+                        )
+                    )
+                    continue
+                if not raw.via_member:
+                    # A local variable, whatever it is, is not a function of
+                    # the same name somewhere else.
+                    continue
             if raw.recv_type:
                 # A call on a named type (Rust `Cache::new()`) or on a
                 # variable whose type is known (`formatter: HelpFormatter`,
@@ -629,8 +665,6 @@ def resolve_edges(
                         if target.kind in NAME_BINDABLE_KINDS
                         and target.id not in function_scoped
                     ]
-                    if not module_paths and source_node is not None:
-                        targets = class_methods(raw, source_node)
                     if len(targets) == 1:
                         append_edge(
                             EdgeV1(
@@ -663,6 +697,19 @@ def resolve_edges(
                     )
                 )
                 continue
+            if raw.file.endswith((".py", ".pyi")):
+                # Imported from a module that itself imports it, or defined
+                # more than once (`@overload`, `if WIN: ... else: ...`).
+                named = python_types.callee(raw.name, raw.source)
+                if named is not None:
+                    append_edge(
+                        EdgeV1(
+                            source=raw.source,
+                            target=named.id,
+                            relation="calls",
+                        )
+                    )
+                    continue
             if bound_targets:
                 continue
             same_file_targets = [
@@ -981,7 +1028,12 @@ def _resolve_import_paths(
         if candidate in file_paths:
             return [candidate]
 
-    if python_absolute:
+    # `import json` is the standard library's, not `flask/json/`: only a module
+    # at the root of the tree, checked above, can take its place.
+    if (
+        python_absolute
+        and specifier.split(".", 1)[0] not in sys.stdlib_module_names
+    ):
         # Equivalent to scanning for `path.endswith("/" + candidate)`, but a
         # dictionary lookup per candidate instead of a pass over every file.
         matches = {
