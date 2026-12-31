@@ -799,7 +799,8 @@ class _WalkCtx:
     import_scope: str | None = None
     # Local variable → type name, where the function's own code says so
     # (`formatter: HelpFormatter`, `x = Foo()`, `let c = Cache::new()`). A
-    # member call on such a variable is resolved against that type.
+    # member call on such a variable is resolved against that type. Attributes
+    # of the enclosing Python class are here too, under `self.name`.
     receiver_types: dict[str, str] = field(default_factory=dict)
 
 
@@ -822,28 +823,60 @@ _SCOPE_NODE_TYPES = frozenset(
 )
 # Wrappers whose methods callers usually reach through (`Box<T>` → `T`).
 _RUST_WRAPPERS = frozenset({"Box", "Rc", "Arc"})
+# The type recorded for a local variable whose type the code does not say.
+UNKNOWN_TYPE = ""
 _IDENTIFIER = re.compile(r"[A-Za-z_]\w*")
+_SUBSCRIPTED = re.compile(r"([\w.]+)\s*\[(.*)\]", re.DOTALL)
+# Subscripted forms that stand for the type inside the brackets, and those
+# that do not name one class at all. Any other `Name[...]` is a generic class.
+_PYTHON_TRANSPARENT = frozenset({"Annotated", "ClassVar", "Final", "Optional"})
+_PYTHON_NOT_A_CLASS = frozenset(
+    {
+        *("Callable", "Concatenate", "Literal", "Type", "Union", "type"),
+        *("Dict", "FrozenSet", "List", "Set", "Tuple"),
+        *("dict", "frozenset", "list", "set", "tuple"),
+        *("Iterable", "Iterator", "Mapping", "MutableMapping", "Sequence"),
+    }
+)
+
+
+def _split_outside_brackets(text: str, separator: str) -> list[str]:
+    """`text` split at a separator, except inside square brackets."""
+    parts = [""]
+    depth = 0
+    for character in text:
+        depth += (character == "[") - (character == "]")
+        if character == separator and depth == 0:
+            parts.append("")
+        else:
+            parts[-1] += character
+    return parts
 
 
 def _annotation_type(text: str, lang: Language) -> str | None:
     """The class a type annotation names, or None if it is not one class.
 
     `HelpFormatter`, `"Context"`, `t.Optional[Context]`, `Context | None`,
-    `&mut Parser<'a>`, `Box<Cache>`, and `crate::ser::Serializer` each name
+    `Provider[Any, Any]`, `&mut Parser<'a>`, `Box<Cache>`, and
+    `crate::ser::Serializer` each name
     one class; containers (`list[Foo]`, `Vec<Foo>`) and unions do not.
     """
     text = text.strip().strip("\"'").strip()
     if lang == "python":
-        parts = [part.strip() for part in text.split("|")]
+        parts = [part.strip() for part in _split_outside_brackets(text, "|")]
         parts = [part for part in parts if part != "None"]
         if len(parts) != 1:
             return None
         text = parts[0]
-        optional = re.fullmatch(r"(?:\w+\.)?Optional\[(.+)\]", text)
-        if optional:
-            text = optional.group(1).strip().strip("\"'")
-        if "[" in text:
-            return None
+        subscripted = _SUBSCRIPTED.fullmatch(text)
+        if subscripted:
+            text = subscripted.group(1)
+            form = text.rsplit(".", 1)[-1]
+            if form in _PYTHON_TRANSPARENT:
+                inner = _split_outside_brackets(subscripted.group(2), ",")[0]
+                return _annotation_type(inner, lang)
+            if form in _PYTHON_NOT_A_CLASS:
+                return None
         name = text.rsplit(".", 1)[-1]
     elif lang == "rust":
         text = re.sub(r"^&\s*('\w+\s+)?(mut\s+)?", "", text)
@@ -990,6 +1023,8 @@ def _receiver_types(
     source_bytes: bytes,
     inherited: dict[str, str],
     owner_name: str | None,
+    *,
+    is_method: bool = False,
 ) -> dict[str, str]:
     """Variable types a function establishes, on top of its closure's.
 
@@ -997,9 +1032,9 @@ def _receiver_types(
     loop and `with`/`except` targets, destructuring, walrus, `global`, and
     match or `if let` patterns. A name keeps a type only if each of its
     bindings is a typed form that names the same type (an annotation or a
-    constructor call); any other binding removes it, including a type from
-    the enclosing function. Removing too eagerly only loses an edge; keeping
-    a stale type would create a wrong one.
+    constructor call); any other binding makes it `UNKNOWN_TYPE`, even if the
+    enclosing function gave it a type. Dropping a type too eagerly only loses
+    an edge; keeping a stale one would create a wrong edge.
     """
     if function.type not in _FUNCTION_NODE_TYPES:
         return dict(inherited)
@@ -1027,6 +1062,8 @@ def _receiver_types(
             return False
         if annotation is not None:
             type_name = _annotation_type(text(annotation), lang)
+        elif value is not None and value.type == "attribute":
+            type_name = inherited.get(text(value))  # `cache = self._cache`
         elif value is not None:
             type_name = _constructed_type(value, lang, source_bytes)
         else:
@@ -1094,11 +1131,134 @@ def _receiver_types(
                 bind_pattern(target)
 
     types = dict(inherited)
+    if "self" in found and not is_method:
+        types = _without_attributes(types)  # some other object's `self`
     for name, kinds in found.items():
         only = next(iter(kinds)) if len(kinds) == 1 else None
-        if only is None:
-            types.pop(name, None)
-        else:
+        types[name] = only or UNKNOWN_TYPE
+    return types
+
+
+def _without_attributes(types: dict[str, str]) -> dict[str, str]:
+    return {
+        name: type_name
+        for name, type_name in types.items()
+        if not name.startswith("self.")
+    }
+
+
+def _self_attributes(node: tree_sitter.Node, source_bytes: bytes) -> list[str]:
+    """The `self.x` targets in a binding pattern, as written."""
+    if node.type == "attribute":
+        written = source_bytes[node.start_byte : node.end_byte].decode("utf-8")
+        return [written] if re.fullmatch(r"self\.\w+", written) else []
+    return [
+        name
+        for child in node.named_children
+        for name in _self_attributes(child, source_bytes)
+    ]
+
+
+# A class needs its attribute types only if it calls a method on one, or copies
+# one to a local (`self.x.save()`, `x = self.x`). And only a method that could
+# assign to one is worth walking; the pattern allows more than assignments.
+_USES_ATTRIBUTE = re.compile(
+    rb"\bself\s*\.\s*\w+\s*\.\s*\w+\s*\(|=\s*self\s*\.\s*\w+\s*?(?:[\n;#]|$)"
+)
+_MAY_ASSIGN_ATTRIBUTE = re.compile(
+    rb"\bself\.\w+\s*(?:[:,)\]=]|[^\w\s.(\[]{1,3}=|in\b)"
+)
+
+
+def _attribute_types(
+    class_node: tree_sitter.Node, source_bytes: bytes
+) -> dict[str, str]:
+    """`self.x` → type name, for the attributes a Python class gives a type.
+
+    An annotation (in the class body, or on an assignment to `self.x`)
+    decides. Without one, every assignment has to give the same type, from a
+    constructor call or a typed parameter; `None` is a placeholder and does
+    not count. As for local variables, being unsure loses an edge, and
+    guessing would create a wrong one.
+    """
+    declared: dict[str, set[str | None]] = {}
+    assigned: dict[str, set[str | None]] = {}
+
+    def text(node: tree_sitter.Node) -> str:
+        return source_bytes[node.start_byte : node.end_byte].decode("utf-8")
+
+    def record(
+        name: str, assignment: tree_sitter.Node, local_types: dict[str, str]
+    ) -> None:
+        annotation = assignment.child_by_field_name("type")
+        value = assignment.child_by_field_name("right")
+        if annotation is not None:
+            declared.setdefault(name, set()).add(
+                _annotation_type(text(annotation), "python")
+            )
+        elif value is not None and value.type == "identifier":
+            assigned.setdefault(name, set()).add(
+                local_types.get(text(value)) or None
+            )
+        elif value is not None and value.type != "none":
+            assigned.setdefault(name, set()).add(
+                _constructed_type(value, "python", source_bytes)
+            )
+
+    body = class_node.child_by_field_name("body")
+    if body is None or not _USES_ATTRIBUTE.search(
+        source_bytes, body.start_byte, body.end_byte
+    ):
+        return {}
+    for statement in body.named_children:
+        member = statement
+        if (
+            statement.type == "expression_statement"
+            and statement.named_children
+        ):
+            member = statement.named_children[0]
+        elif statement.type == "decorated_definition":
+            member = statement.child_by_field_name("definition") or statement
+        if member.type == "assignment":
+            target = member.child_by_field_name("left")
+            if target is not None and target.type == "identifier":
+                record(f"self.{text(target)}", member, {})
+        if (
+            member.type != "function_definition"
+            or not _MAY_ASSIGN_ATTRIBUTE.search(
+                source_bytes, member.start_byte, member.end_byte
+            )
+        ):
+            continue
+        local_types = _receiver_types(member, "python", source_bytes, {}, None)
+        pending = [(child, local_types) for child in member.named_children]
+        while pending:
+            node, known = pending.pop()
+            if node.type == "class_definition":
+                continue
+            if node.type in _FUNCTION_NODE_TYPES:
+                known = {}  # its own parameters and locals; not worked out
+            pending.extend((child, known) for child in node.named_children)
+            fields = _BINDING_SITES["python"].get(node.type, ())
+            for field_name in fields:
+                for target in (
+                    [node]
+                    if field_name is None
+                    else node.children_by_field_name(field_name)
+                ):
+                    names = _self_attributes(target, source_bytes)
+                    if node.type == "assignment" and target.type == "attribute":
+                        for name in names:
+                            record(name, node, known)
+                    else:
+                        for name in names:
+                            assigned.setdefault(name, set()).add(None)
+
+    types: dict[str, str] = {}
+    for name in declared.keys() | assigned.keys():
+        kinds = declared.get(name) or assigned[name]
+        only = next(iter(kinds)) if len(kinds) == 1 else None
+        if only is not None:
             types[name] = only
     return types
 
@@ -1673,8 +1833,14 @@ def extract_file(path: str, source: str) -> ExtractResult:
                                 source_bytes,
                                 ctx.receiver_types,
                                 ctx.owner_name,
+                                is_method=kind == "method",
                             )
                             if kind in ("function", "method")
+                            else {
+                                **_without_attributes(ctx.receiver_types),
+                                **_attribute_types(node, source_bytes),
+                            }
+                            if lang == "python" and kind == "class"
                             else ctx.receiver_types
                         ),
                     )
@@ -1713,7 +1879,8 @@ def extract_file(path: str, source: str) -> ExtractResult:
                                     specifier=obj_name,
                                     recv_type=(
                                         ctx.receiver_types.get(obj_name)
-                                        if obj.type == "identifier"
+                                        if obj.type
+                                        in ("identifier", "attribute")
                                         else None
                                     ),
                                 )
