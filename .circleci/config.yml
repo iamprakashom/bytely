@@ -328,14 +328,24 @@ jobs:
               --expect test-linux-py3.11,test-linux-py3.12,test-linux-py3.13,test-linux-py3.14,test-windows-py3.13,integration-linux \
               --baseline test-stats/main.json \
               --write-summary test-stats/current.json
+      # The summary is written before GitHub is called, so keep it even when
+      # posting fails (a rejected token, say): the baseline must not depend
+      # on the comment.
       - when:
           condition:
             equal: [main, << pipeline.git.branch >>]
           steps:
             - run:
                 name: Keep this run's summary as the main baseline
-                command: cp test-stats/current.json test-stats/main.json
+                when: always
+                command: |
+                  if [ -f test-stats/current.json ]; then
+                    cp test-stats/current.json test-stats/main.json
+                  else
+                    echo "No summary was written, so there is no baseline to keep."
+                  fi
             - save_cache:
+                when: always
                 key: test-stats-main-{{ .Revision }}
                 paths:
                   - test-stats/main.json

@@ -18,7 +18,8 @@ report shows each count's change and the tests added or removed since.
 GitHub access comes from GITHUB_TOKEN. Without a token (pull requests
 from forks get no secrets) or without an open pull request for the
 branch, the report is printed and the script exits 0. It exits 1 only
-when GitHub refuses or cannot be reached, so a broken setup shows up.
+when GitHub refuses or cannot be reached, so a broken setup shows up; when
+GitHub refuses the token, it says how to replace it.
 Standard library only, so it runs before any dependency is installed.
 """
 
@@ -40,6 +41,8 @@ from typing import Any
 
 MARKER = "<!-- bytely-ci-stats -->"
 API_ROOT = "https://api.github.com"
+# Where CI gets GITHUB_TOKEN: the `pr-report` job in config.yml.
+CI_CONTEXT = "the `bytely-github` CircleCI context"
 MAX_FAILURES = 20
 SLOWEST = 5
 # GitHub rejects comments over 65,536 characters.
@@ -441,6 +444,25 @@ def upsert_comment(
     return "created"
 
 
+def token_advice(code: int, owner: str, repo: str) -> str | None:
+    """What to do when GitHub answers `code` to the token, or None."""
+    if code == 401:
+        return (
+            "GITHUB_TOKEN was rejected: it has expired, been revoked, or was "
+            "mistyped. Create a new token with read and write access to pull "
+            f"requests on {owner}/{repo}, and replace GITHUB_TOKEN in "
+            f"{CI_CONTEXT}."
+        )
+    if code in (403, 404):
+        return (
+            "GITHUB_TOKEN was accepted, but may not be allowed to see this "
+            f"repository's pull requests or comment on them. Give it read and "
+            f"write access to pull requests on {owner}/{repo}, in "
+            f"{CI_CONTEXT}."
+        )
+    return None
+
+
 def main(argv: list[str] | None = None, api: Api | None = None) -> int:
     """Render the report and post it; see the module docstring."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -505,6 +527,9 @@ def main(argv: list[str] | None = None, api: Api | None = None) -> int:
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", "replace")[:300]
         print(f"GitHub API error {error.code} {error.reason}: {detail}")
+        advice = token_advice(error.code, owner, repo)
+        if advice:
+            print(advice)
         return 1
     except urllib.error.URLError as error:
         print(f"Could not reach GitHub: {error.reason}")
