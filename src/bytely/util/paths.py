@@ -2,6 +2,7 @@
 
 import os
 import stat
+import sys
 from pathlib import Path, PurePosixPath
 
 
@@ -36,6 +37,18 @@ def dir_prefix_match(prefix: str, path: str) -> bool:
     return path.replace("\\", "/").startswith(normalize_path_prefix(prefix))
 
 
+if sys.platform == "win32":
+
+    def _is_junction(info: os.stat_result) -> bool:
+        return info.st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+
+else:
+
+    def _is_junction(info: os.stat_result) -> bool:
+        # Junctions exist only on Windows; so does `stat`'s name for them.
+        return False
+
+
 def is_link(path: str) -> bool:
     """Whether `path` is a symbolic link or, on Windows, a directory junction.
 
@@ -46,9 +59,7 @@ def is_link(path: str) -> bool:
         info = os.lstat(path)
     except OSError:
         return False
-    return stat.S_ISLNK(info.st_mode) or (
-        getattr(info, "st_reparse_tag", 0) == stat.IO_REPARSE_TAG_MOUNT_POINT
-    )
+    return stat.S_ISLNK(info.st_mode) or _is_junction(info)
 
 
 def real_root(root: str) -> str:
