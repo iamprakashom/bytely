@@ -13,9 +13,10 @@ from typing import TYPE_CHECKING
 
 from bytely.graph.map import reference_counts
 from bytely.query.common import SourceReader, location, span_lines
-from bytely.query.pattern import line_matcher
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from bytely.graph.types import GraphV1, NodeV1
 
 MAX_GROUPS = 60
@@ -27,17 +28,16 @@ def render_grep(
     graph: GraphV1,
     reader: SourceReader,
     pattern: str,
+    matches_line: Callable[[str], bool],
     *,
-    fixed: bool = False,
-    ignore_case: bool = False,
     scope: str | None = None,
 ) -> str:
     """Matches grouped by enclosing symbol, most-referenced groups first.
 
-    Raises `PatternError` for a pattern that is invalid or too slow.
+    `matches_line` tests each line, as `line_matcher` builds it for
+    `pattern`; the pattern itself only labels the result. A matcher from
+    `line_matcher` raises `PatternError` once a search is too slow.
     """
-    matches_line = line_matcher(pattern, fixed=fixed, ignore_case=ignore_case)
-
     prefix = scope.replace("\\", "/").strip("/") + "/" if scope else ""
     files = sorted(
         node.path

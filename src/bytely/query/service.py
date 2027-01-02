@@ -199,15 +199,13 @@ def grep_text(
     """`grep`: every match, grouped by enclosing symbol."""
     text = require_text(pattern, "pattern")
     try:
-        # Compiled once more by `render_grep`; here it rejects an invalid
-        # pattern before the refresh.
-        line_matcher(text, fixed=fixed, ignore_case=ignore_case)
+        # Built before the refresh, so an invalid pattern fails fast.
+        matches_line = line_matcher(text, fixed=fixed, ignore_case=ignore_case)
         body = render_grep(
             workspace.graph(),
             SourceReader(workspace.root),
             text,
-            fixed=fixed,
-            ignore_case=ignore_case,
+            matches_line,
             scope=scope,
         )
     except PatternError as error:

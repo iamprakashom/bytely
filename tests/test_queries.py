@@ -14,6 +14,7 @@ from bytely.query.ask import rank, render_ask, terms
 from bytely.query.callers import render_callers
 from bytely.query.common import SourceReader, find_file, find_symbols
 from bytely.query.grep import render_grep
+from bytely.query.pattern import line_matcher
 from bytely.query.skeleton import render_skeleton
 
 if TYPE_CHECKING:
@@ -146,7 +147,9 @@ def test_grep_groups_hits_by_enclosing_symbol(
     root, graph = project
     reader = SourceReader(root)
 
-    text = render_grep(graph, reader, "discount", ignore_case=True)
+    text = render_grep(
+        graph, reader, "discount", line_matcher("discount", ignore_case=True)
+    )
     assert text.startswith("'discount' — 5 hits in 5 symbols across 3 files")
     # The nested function's comment belongs to it, not its parent.
     assert "rounded · function · shop/pricing.py:L2-L3" in text
@@ -158,13 +161,13 @@ def test_grep_groups_hits_by_enclosing_symbol(
         "test_cart_total_applies_discount · function"
     )
 
-    scoped = render_grep(graph, reader, "discount", scope="tests")
-    assert "across 1 files (searched 1 indexed files)" in scoped
-    assert render_grep(graph, reader, "a.b", fixed=True).startswith(
-        "'a.b' — 0 hits"
+    scoped = render_grep(
+        graph, reader, "discount", line_matcher("discount"), scope="tests"
     )
-    with pytest.raises(ValueError, match="Invalid pattern"):
-        render_grep(graph, reader, "(")
+    assert "across 1 files (searched 1 indexed files)" in scoped
+    assert render_grep(
+        graph, reader, "a.b", line_matcher("a.b", fixed=True)
+    ).startswith("'a.b' — 0 hits")
 
 
 def test_terms_split_identifiers_and_drop_stop_words() -> None:
