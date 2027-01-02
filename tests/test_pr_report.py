@@ -403,3 +403,44 @@ def test_github_error_fails_the_job(tmp_path: Path) -> None:
         )
 
     assert _run(tmp_path, refusing) == 1
+
+
+def _refusing(code: int, reason: str, message: bytes) -> Api:
+    def refuse(method: str, path: str, body: dict[str, Any] | None) -> Any:
+        raise urllib.error.HTTPError(
+            path, code, reason, Message(), io.BytesIO(message)
+        )
+
+    return refuse
+
+
+def test_a_rejected_token_says_how_to_replace_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    api = _refusing(401, "Unauthorized", b'{"message":"Bad credentials"}')
+    assert _run(tmp_path, api) == 1
+    out = capsys.readouterr().out
+    assert "GitHub API error 401 Unauthorized" in out
+    assert "expired" in out
+    assert "iamprakashom/bytely" in out
+    assert "replace GITHUB_TOKEN in the `bytely-github` CircleCI context" in out
+
+
+@pytest.mark.parametrize(
+    ("code", "reason"), [(403, "Forbidden"), (404, "Not Found")]
+)
+def test_a_token_without_access_says_what_it_needs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], code: int, reason: str
+) -> None:
+    assert _run(tmp_path, _refusing(code, reason, b"{}")) == 1
+    out = capsys.readouterr().out
+    assert "read and write access to pull requests" in out
+    assert "expired" not in out
+
+
+def test_other_github_errors_add_no_token_advice(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    api = _refusing(502, "Bad Gateway", b"upstream")
+    assert _run(tmp_path, api) == 1
+    assert "GITHUB_TOKEN" not in capsys.readouterr().out
