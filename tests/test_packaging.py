@@ -20,3 +20,12 @@ def test_console_entry_point_is_published() -> None:
         and entry_point.name == "bytely"
     )
     assert bytely_entry.value == "bytely.cli:main"
+
+
+def test_the_license_of_ported_code_is_published() -> None:
+    """The MIT License requires its notice to travel with every copy."""
+    files = distribution("bytely").files or []
+    notice = next(file for file in files if file.name == "NOTICE")
+    text = notice.read_text()
+    assert "Copyright (c) 2026 Context Graph Engine contributors" in text
+    assert "Permission is hereby granted, free of charge" in text

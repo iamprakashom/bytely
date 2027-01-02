@@ -7,7 +7,6 @@ the same answers and the same error messages.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -21,6 +20,7 @@ from bytely.query.ask import CLI_TOOLS, render_ask
 from bytely.query.callers import Direction, render_callers
 from bytely.query.common import SourceReader, find_file, find_symbols
 from bytely.query.grep import render_grep
+from bytely.query.pattern import PatternError, line_matcher
 from bytely.query.skeleton import render_skeleton
 
 if TYPE_CHECKING:
@@ -195,25 +195,32 @@ def grep_text(
     fixed: bool = False,
     ignore_case: bool = False,
     scope: str | None = None,
+    search_seconds: float | None = None,
 ) -> str:
-    """`grep`: every match, grouped by enclosing symbol."""
+    """`grep`: every match, grouped by enclosing symbol.
+
+    `search_seconds` limits the whole search; without it only each line
+    has a limit, so a person can search a large repository and stop it.
+    """
     text = require_text(pattern, "pattern")
-    if not fixed:
-        try:
-            re.compile(text)
-        except re.error as error:
-            raise QueryError(f"Invalid pattern {text!r}: {error}") from error
-    return _saved(
-        workspace,
-        render_grep(
-            workspace.graph(),
-            SourceReader(workspace.root),
+    try:
+        # Built before the refresh, so an invalid pattern fails fast.
+        matches_line = line_matcher(
             text,
             fixed=fixed,
             ignore_case=ignore_case,
+            search_seconds=search_seconds,
+        )
+        body = render_grep(
+            workspace.graph(),
+            SourceReader(workspace.root),
+            text,
+            matches_line,
             scope=scope,
-        ),
-    )
+        )
+    except PatternError as error:
+        raise QueryError(str(error)) from error
+    return _saved(workspace, body)
 
 
 def ask_text(

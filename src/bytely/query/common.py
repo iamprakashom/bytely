@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from bytely.util.paths import is_link, real_root, resolves_outside
+
 if TYPE_CHECKING:
     from bytely.graph.types import GraphV1, NodeV1
+
+_WINDOWS = os.name == "nt"
 
 # Relations that describe structure rather than use: a query about who uses
 # a symbol skips them.
@@ -101,22 +106,72 @@ def find_file(graph: GraphV1, root: Path, file: str) -> NodeV1 | None:
 
 @dataclass
 class SourceReader:
-    """Reads source lines relative to a root, caching each file."""
+    """Reads source lines relative to a root, caching each file.
+
+    A file that could lead out of the root counts as unreadable: one below
+    a linked folder, or one that is itself a link to somewhere outside. The
+    walker already skips those, so this only matters if the tree changes
+    after the graph was refreshed.
+    """
 
     root: Path
     unreadable: set[str] = field(default_factory=set)
     _cache: dict[str, list[str]] = field(default_factory=dict)
+    _real_root: str = field(init=False, repr=False)
+    _prefix: str = field(init=False, repr=False)
+    _linked_folders: dict[str, bool] = field(default_factory=dict, repr=False)
+
+    def __post_init__(self) -> None:
+        """Resolve the root once, not for every file read."""
+        self._real_root = real_root(str(self.root))
+        self._prefix = str(self.root).rstrip("\\/") + os.sep
 
     def lines(self, path: str) -> list[str]:
         """All lines of a file, without line endings (empty if unreadable)."""
         if path not in self._cache:
             try:
-                data = (self.root / path).read_bytes().decode("utf-8")
+                if self._may_leave_root(path):
+                    raise PermissionError(path)
+                with open(self._prefix + path, "rb") as handle:
+                    data = handle.read().decode("utf-8")
             except (OSError, UnicodeDecodeError):
                 data = ""
                 self.unreadable.add(path)
             self._cache[path] = data.splitlines()
         return self._cache[path]
+
+    def _may_leave_root(self, path: str) -> bool:
+        """Whether reading `path` could reach a file outside the root.
+
+        Like the walker, a path through a linked folder is refused outright,
+        at one `lstat` per folder, cached; resolving every file fully would
+        slow a search down by a third on Windows. Only a file that is itself
+        a link is resolved, to see where it ends. Plain string operations
+        keep the rest cheap, as this runs for every file a search reads.
+        """
+        if _WINDOWS:
+            # A colon is a drive or a hidden stream, never part of a name.
+            if ":" in path:
+                return True
+            path = path.replace("\\", "/")
+        if path.startswith("/") or ".." in path.split("/"):
+            return True
+        if self._through_linked_folder(path.rpartition("/")[0]):
+            return True
+        source = self._prefix + path
+        return is_link(source) and resolves_outside(source, self._real_root)
+
+    def _through_linked_folder(self, folder: str) -> bool:
+        """Whether `folder`, relative to the root, is or lies in a link."""
+        if not folder:
+            return False
+        linked = self._linked_folders.get(folder)
+        if linked is None:
+            linked = self._through_linked_folder(
+                folder.rpartition("/")[0]
+            ) or is_link(self._prefix + folder)
+            self._linked_folders[folder] = linked
+        return linked
 
     def span(self, node: NodeV1, limit: int | None = None) -> list[str]:
         """The node's source lines, optionally only the first `limit`."""

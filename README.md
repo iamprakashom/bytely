@@ -120,8 +120,8 @@ pip install -e .              # Python, Rust, and JavaScript
 pip install -e ".[dev]"       # plus test tools and every optional grammar
 ```
 
-The core install needs only `click`, `orjson`, `pathspec`, `tree-sitter`, and
-the grammars of the supported languages. Other grammars are extras:
+The core install needs only `click`, `orjson`, `pathspec`, `regex`,
+`tree-sitter`, and the grammars of the supported languages. Other grammars are extras:
 
 | Extra | Adds |
 |---|---|
@@ -271,6 +271,17 @@ refreshes the graph first. The server never indexes a directory by itself:
 where no graph exists it offers no tools until `bytely build` has run, and a
 graph built with `--include`/`--exclude` stays scoped.
 
+Agents choose the arguments, so the tools have limits:
+
+- A regular expression that runs away is stopped after about a second on one
+  line and reported as a tool error; the server keeps answering.
+- A search that takes over 30 seconds in all is stopped too, with a hint to
+  narrow it with `in`. `bytely grep` has no such limit: you can stop it.
+- Nothing outside the repository is indexed or read. Linked folders
+  (symbolic links, and junctions on Windows) are not entered, and a file that
+  is a link to somewhere outside is skipped.
+- A reply is cut at 32,000 characters (about 8,000 tokens), and says so.
+
 ### Example
 
 Given:
@@ -369,6 +380,7 @@ src/bytely/
     skeleton.py           `bytely skeleton`
     callers.py            `bytely callers` (edges in or out, to any depth)
     grep.py               `bytely grep` (grouped by enclosing symbol)
+    pattern.py            Matches agent-written patterns under a time limit
     ask.py                `bytely ask` (lexical ranking + PageRank)
   ingest/fs.py            .gitignore-aware file walker
   util/                   Shared helpers, with no bytely-specific knowledge
@@ -418,3 +430,4 @@ that build and query pinned Click, Express, and ripgrep checkouts.
 ## License
 
 Licensed under the [Mozilla Public License 2.0](LICENSE) (`MPL-2.0`).
+Portions are under the MIT License; see [NOTICE](NOTICE).

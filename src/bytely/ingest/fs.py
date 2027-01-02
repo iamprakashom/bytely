@@ -11,6 +11,8 @@ from pathlib import Path
 
 from pathspec import GitIgnoreSpec
 
+from bytely.util.paths import is_link, links_outside
+
 _BUILT_IN_IGNORES = [
     ".git/",
     "node_modules/",
@@ -57,6 +59,10 @@ def walk_dir(
     """Return matching absolute POSIX paths below a directory.
 
     The walk respects nested ``.gitignore`` files and built-in exclusions.
+    It never leaves the directory: linked folders (symbolic links, and
+    junctions on Windows) are not entered, even ones that point inside, and
+    a file that is a link to somewhere outside is skipped. So a repository
+    cannot expose other files on the machine, or walk itself in circles.
     """
     root_dir = str(Path(root).resolve())
     ext_set = set(extensions)
@@ -71,10 +77,12 @@ def walk_dir(
             rules.append((current_dir, local_spec))
         rules_by_directory[current_dir] = rules
 
+        # `os.walk` skips symbolic links to folders but enters junctions.
         directory_names[:] = sorted(
             name
             for name in directory_names
             if not _is_ignored(prefix + name, rules, is_directory=True)
+            and not is_link(prefix + name)
         )
 
         for name in sorted(file_names):
@@ -83,7 +91,9 @@ def walk_dir(
                 include_file and include_file(Path(path))
             ):
                 continue
-            if not _is_ignored(path, rules, is_directory=False):
+            if not _is_ignored(
+                path, rules, is_directory=False
+            ) and not links_outside(path, root_dir):
                 results.append(path.replace(os.sep, "/"))
 
     return sorted(results)
