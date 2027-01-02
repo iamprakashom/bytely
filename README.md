@@ -277,8 +277,9 @@ Agents choose the arguments, so the tools have limits:
   line and reported as a tool error; the server keeps answering.
 - A search that takes over 30 seconds in all is stopped too, with a hint to
   narrow it with `in`. `bytely grep` has no such limit: you can stop it.
-- Files that are symbolic links to somewhere outside the repository are not
-  indexed or read.
+- Nothing outside the repository is indexed or read. Linked folders
+  (symbolic links, and junctions on Windows) are not entered, and a file that
+  is a link to somewhere outside is skipped.
 - A reply is cut at 32,000 characters (about 8,000 tokens), and says so.
 
 ### Example
