@@ -195,12 +195,22 @@ def grep_text(
     fixed: bool = False,
     ignore_case: bool = False,
     scope: str | None = None,
+    search_seconds: float | None = None,
 ) -> str:
-    """`grep`: every match, grouped by enclosing symbol."""
+    """`grep`: every match, grouped by enclosing symbol.
+
+    `search_seconds` limits the whole search; without it only each line
+    has a limit, so a person can search a large repository and stop it.
+    """
     text = require_text(pattern, "pattern")
     try:
         # Built before the refresh, so an invalid pattern fails fast.
-        matches_line = line_matcher(text, fixed=fixed, ignore_case=ignore_case)
+        matches_line = line_matcher(
+            text,
+            fixed=fixed,
+            ignore_case=ignore_case,
+            search_seconds=search_seconds,
+        )
         body = render_grep(
             workspace.graph(),
             SourceReader(workspace.root),

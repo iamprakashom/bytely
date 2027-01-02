@@ -275,6 +275,8 @@ Agents choose the arguments, so the tools have limits:
 
 - A regular expression that runs away is stopped after about a second on one
   line and reported as a tool error; the server keeps answering.
+- A search that takes over 30 seconds in all is stopped too, with a hint to
+  narrow it with `in`. `bytely grep` has no such limit: you can stop it.
 - Files that are symbolic links to somewhere outside the repository are not
   indexed or read.
 - A reply is cut at 32,000 characters (about 8,000 tokens), and says so.

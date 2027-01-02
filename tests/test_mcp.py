@@ -325,10 +325,19 @@ def test_a_runaway_pattern_is_an_error_and_the_server_keeps_answering(
     )
     stopped = _call(session, "bytely_find_all", pattern="(a|aa)+$")
     assert stopped["isError"]
-    assert "too slow" in _text(stopped)
+    assert "on a single line" in _text(stopped)
 
     literal = _call(session, "bytely_find_all", pattern="aaa!", fixed=True)
     assert "1 hits" in _text(literal)
+
+
+def test_a_long_search_is_stopped_with_a_hint_to_narrow_it(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("bytely.mcp.tools.SEARCH_SECONDS", 1e-9)
+    stopped = _call(session, "bytely_find_all", pattern="write_.*")
+    assert stopped["isError"]
+    assert "Narrow it with `in`" in _text(stopped)
 
 
 def test_a_huge_reply_is_cut_at_a_line_and_says_so(session: Session) -> None:

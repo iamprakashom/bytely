@@ -10,6 +10,7 @@ which is faster.
 
 from __future__ import annotations
 
+import math
 import re
 import time
 from typing import TYPE_CHECKING
@@ -19,10 +20,9 @@ import regex
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-# The longest one line may take, and all lines together. An ordinary pattern
-# needs well under a microsecond a line, so only a runaway one gets near.
+# The longest one line may take. An ordinary pattern needs well under a
+# microsecond a line, so only a runaway one gets near.
 LINE_SECONDS = 1.0
-SEARCH_SECONDS = 30.0
 # A pattern with none of these means the same as its literal text.
 _SPECIAL = frozenset(".^$*+?{}[]\\|()")
 
@@ -37,12 +37,14 @@ def line_matcher(
     fixed: bool = False,
     ignore_case: bool = False,
     line_seconds: float = LINE_SECONDS,
-    search_seconds: float = SEARCH_SECONDS,
+    search_seconds: float | None = None,
 ) -> Callable[[str], bool]:
     """A test for whether a line contains `pattern`.
 
     The returned function raises `PatternError` once a line takes longer
-    than `line_seconds`, or all lines together longer than `search_seconds`.
+    than `line_seconds`, or, if `search_seconds` is given, once all lines
+    together take longer than that. The two get different messages: a slow
+    line is the pattern's fault, a slow search is the amount searched.
     """
     if fixed or _SPECIAL.isdisjoint(pattern):
         literal = re.compile(
@@ -56,26 +58,43 @@ def line_matcher(
         )
     except regex.error as error:
         raise PatternError(f"Invalid pattern {pattern!r}: {error}") from error
-    remaining = search_seconds
+    remaining = math.inf if search_seconds is None else search_seconds
 
     def matches(line: str) -> bool:
         nonlocal remaining
+        timeout = min(line_seconds, remaining)
         started = time.perf_counter()
         try:
-            found = compiled.search(line, timeout=min(line_seconds, remaining))
+            found = compiled.search(line, timeout=timeout)
         except TimeoutError:
-            raise _too_slow(pattern) from None
-        remaining -= time.perf_counter() - started
-        if remaining <= 0:
-            raise _too_slow(pattern)
+            # Shortened to fit the search's limit: the line is not to blame.
+            if search_seconds is not None and timeout < line_seconds:
+                raise _search_too_slow(pattern, search_seconds) from None
+            raise _line_too_slow(pattern, line_seconds) from None
+        if search_seconds is not None:
+            remaining -= time.perf_counter() - started
+            if remaining <= 0:
+                raise _search_too_slow(pattern, search_seconds)
         return found is not None
 
     return matches
 
 
-def _too_slow(pattern: str) -> PatternError:
+def _line_too_slow(pattern: str, seconds: float) -> PatternError:
     return PatternError(
-        f"Pattern {pattern!r} is too slow and was stopped. Avoid nested or "
-        "overlapping repeats such as (a|aa)+, or search for literal text "
-        "with fixed."
+        f"Pattern {pattern!r} took over {_seconds(seconds)} on a single line "
+        "and was stopped. Avoid nested or overlapping repeats such as "
+        "(a|aa)+, or search for literal text with fixed."
     )
+
+
+def _search_too_slow(pattern: str, seconds: float) -> PatternError:
+    return PatternError(
+        f"The search for {pattern!r} was stopped after {_seconds(seconds)}. "
+        "No single line was slow: there is too much to search. Narrow it "
+        "with `in` (a folder or file), or use a more specific pattern."
+    )
+
+
+def _seconds(seconds: float) -> str:
+    return f"{seconds:g} second{'' if seconds == 1 else 's'}"

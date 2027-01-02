@@ -33,6 +33,9 @@ if TYPE_CHECKING:
 # The longest reply, about 8,000 tokens. Everything a tool returns stays in
 # the agent's context for the rest of its session.
 MAX_REPLY_CHARS = 32_000
+# The longest `bytely_find_all` may search in all. An agent cannot stop a
+# call, and the server answers one call at a time.
+SEARCH_SECONDS = 30.0
 
 # Re-exported: the server and its tests build a Workspace from here.
 __all__ = ["TOOLS", "TOOLS_BY_NAME", "Tool", "ToolError", "Workspace"]
@@ -125,6 +128,7 @@ def _find_all(workspace: Workspace, arguments: dict[str, Any]) -> str:
         fixed=_flag(arguments, "fixed", False),
         ignore_case=_flag(arguments, "ignore_case", False),
         scope=_text(arguments, "in"),
+        search_seconds=SEARCH_SECONDS,
     )
 
 
